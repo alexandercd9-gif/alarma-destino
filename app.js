@@ -81,7 +81,8 @@ function updateDist() {
 
 // ---------- GPS ----------
 let firstFix = true;
-function onFix(lat, lng, acc, src) {
+let inside = 0;
+function onFix(lat, lng, acc, src, ts) {
   if (src === 'gps' && simTimer) return;
   me = { lat, lng }; lastFix = Date.now();
   meMarker ? meMarker.setLatLng(me) : (meMarker = L.marker(me, { icon: meIcon, interactive: false }).addTo(map));
@@ -89,14 +90,19 @@ function onFix(lat, lng, acc, src) {
   if (firstFix && src === 'gps') { firstFix = false; dest ? fitBoth() : map.setView(me, 16); }
   if (!dest) return;
   const d = hav(me, dest);
-  if (active) log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m`);
-  if (active && !ringing && d <= +$('radius').value) ring();
+  const age = ts ? Math.round((Date.now() - ts) / 1000) : 0;
+  if (active) log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m edad ${age}s`);
+  if (!active || ringing) return;
+  if (d <= +$('radius').value) {
+    if (age > 20 || (acc || 0) > 150) { log('ignorada (lectura ' + (age > 20 ? 'antigua' : 'imprecisa') + ')'); inside = 0; return; }
+    if (++inside >= 2) ring(); else log('dentro del radio, confirmando…');
+  } else inside = 0;
 }
 function startWatch() {
   if (watchId != null) return true;
   if (!navigator.geolocation) { $('status').textContent = 'Este navegador no tiene GPS.'; return false }
   watchId = navigator.geolocation.watchPosition(
-    p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'gps'),
+    p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'gps', p.timestamp),
     e => { log('error GPS: ' + e.message); $('status').textContent = e.code === 1 ? 'Permite la ubicación para este sitio (Ajustes → Safari → Ubicación)' : 'No pude obtener el GPS: ' + e.message; },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   return true;
@@ -112,7 +118,7 @@ document.addEventListener('visibilitychange', () => {
 
 $('go').onclick = async () => {
   if (!dest) return;
-  active = true; ringing = false;
+  active = true; ringing = false; inside = 0;
   setCollapsed(true);
   $('go').hidden = true; $('stop').hidden = false;
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
