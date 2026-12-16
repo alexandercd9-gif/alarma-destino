@@ -210,6 +210,6 @@ function setCollapsed(v) { sheet.classList.toggle('collapsed', v); LS.set('colla
 });
 if (LS.get('collapsed', false)) sheet.classList.add('collapsed');
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 renderFavs(); drawDest(); startWatch(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');
 window.__test = { onFix, get ringing() { return ringing } };
