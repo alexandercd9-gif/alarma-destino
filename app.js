@@ -29,22 +29,35 @@ function log(m) {
 
 // ---------- mapa ----------
 map = L.map('map', { zoomControl: false }).setView(dest ? [dest.lat, dest.lng] : [-12.05, -77.04], dest ? 14 : 12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+const pinIcon = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
+const meIcon = L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+let meMarker;
 map.on('click', e => setDest(e.latlng.lat, e.latlng.lng));
 function setDest(lat, lng, name) {
   if (active) return;
   dest = { lat, lng, name: name || null }; LS.set('dest', dest); drawDest();
-  $('status').textContent = 'Destino elegido. Ajusta el radio y activa la alarma.';
+  $('status').textContent = name || 'Destino elegido en el mapa';
+  fitBoth();
+}
+function fitBoth() {
+  const h = document.getElementById('sheet').offsetHeight;
+  const pts = me ? [me, dest] : [dest];
+  if (pts.length === 1) return map.setView(dest, Math.max(map.getZoom(), 14));
+  map.fitBounds(pts, { paddingTopLeft: [40, 90], paddingBottomRight: [40, h + 30], maxZoom: 16 });
 }
 function drawDest() {
   if (!dest) return;
   const r = +$('radius').value;
-  marker ? marker.setLatLng(dest) : (marker = L.marker(dest).addTo(map));
-  circle ? circle.setLatLng(dest).setRadius(r) : (circle = L.circle(dest, { radius: r, color: '#f97316' }).addTo(map));
+  marker ? marker.setLatLng(dest) : (marker = L.marker(dest, { icon: pinIcon }).addTo(map));
+  circle ? circle.setLatLng(dest).setRadius(r) : (circle = L.circle(dest, { radius: r, color: '#ff7a1a', weight: 2, fillColor: '#ff7a1a', fillOpacity: .12 }).addTo(map));
   circle.setRadius(r); $('go').disabled = false; updateDist();
 }
 $('radius').value = LS.get('radius', '500');
-$('radius').onchange = () => { LS.set('radius', $('radius').value); drawDest(); };
+function syncChips() { document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.r === $('radius').value)); }
+document.querySelectorAll('#chips button').forEach(b => b.onclick = () => { $('radius').value = b.dataset.r; $('radius').onchange(); });
+$('radius').onchange = () => { LS.set('radius', $('radius').value); syncChips(); drawDest(); };
+syncChips();
 
 function hav(a, b) {
   const t = x => x * Math.PI / 180, dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng);
@@ -52,9 +65,11 @@ function hav(a, b) {
   return 12742000 * Math.asin(Math.sqrt(h));
 }
 const fmt = m => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m';
+const fmtHtml = m => m >= 1000 ? (m / 1000).toFixed(1) + '<small>km</small>' : Math.round(m) + '<small>m</small>';
 function updateDist() {
   if (!dest || !me) return $('dist').textContent = '—';
-  $('dist').textContent = fmt(hav(me, dest));
+  $('dist').innerHTML = fmtHtml(hav(me, dest));
+  meMarker ? meMarker.setLatLng(me) : (meMarker = L.marker(me, { icon: meIcon, interactive: false }).addTo(map));
 }
 
 // ---------- GPS ----------
@@ -87,7 +102,7 @@ $('go').onclick = async () => {
   if (!dest) return;
   active = true; ringing = false;
   $('go').hidden = true; $('stop').hidden = false;
-  $('status').textContent = 'Alarma activa. Puedes bloquear el celular (prueba el modo pantalla apagada).';
+  $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
   if ($('keep').checked) {
     audio.src = silent; try { await audio.play(); log('audio silencioso activo') } catch (e) { log('audio bloqueado: ' + e.message) }
     if ('mediaSession' in navigator) {
@@ -123,14 +138,17 @@ function stopRing() { clearInterval(vibTimer); navigator.vibrate?.(0); }
 $('off').onclick = stopAll;
 
 // ---------- extras ----------
-$('search').onclick = async () => {
-  const q = prompt('¿Qué dirección o lugar?'); if (!q) return;
+async function doSearch() {
+  const q = $('q').value.trim(); if (!q) return; $('q').blur();
   try {
     const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
     if (!r[0]) return $('status').textContent = 'No encontré ese lugar.';
     const lat = +r[0].lat, lng = +r[0].lon; map.setView([lat, lng], 15); setDest(lat, lng, r[0].display_name.split(',')[0]);
   } catch { $('status').textContent = 'Sin conexión para buscar. Toca el mapa.' }
-};
+}
+$('search').onclick = doSearch;
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+$('diagbtn').onclick = () => { $('diagbox').hidden = !$('diagbox').hidden; };
 function renderFavs() {
   const f = LS.get('favs', []); $('favs').innerHTML = '';
   f.forEach((x, i) => {

@@ -2,32 +2,56 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Alarma de Destino</title>
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#0b1020">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css"></head>
 <body>
 <div id="map"></div>
-<div id="panel">
- <div id="status">Toca el mapa para elegir tu destino</div>
- <div id="dist">—</div>
- <div class="row">
-  <label>Avisar a <select id="radius"><option value="200">200 m</option><option value="500" selected>500 m</option><option value="1000">1 km</option><option value="2000">2 km</option><option value="5000">5 km</option></select></label>
-  <label class="chk"><input type="checkbox" id="keep" checked> Modo pantalla apagada (audio silencioso)</label>
+
+<div id="top">
+ <div id="searchbar">
+  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <input id="q" type="search" placeholder="¿A dónde vas?" enterkeyhint="search" autocomplete="off">
+  <button id="search" aria-label="Buscar">Ir</button>
  </div>
- <div class="row">
-  <button id="go" class="big" disabled>Activar alarma</button>
-  <button id="stop" class="big stop" hidden>Detener</button>
- </div>
- <div class="row small">
-  <button id="search">Buscar dirección</button><button id="locate">Mi ubicación</button><button id="fav">★ Guardar</button><button id="sim">Simular viaje</button>
- </div>
- <div id="favs"></div>
- <details><summary>Diagnóstico (¿siguió el GPS con la pantalla apagada?)</summary>
-  <div id="age"></div><pre id="log"></pre><button id="clr" class="small">Borrar log</button></details>
+ <button id="locate" class="round" aria-label="Mi ubicación"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
 </div>
-<div id="alarm" hidden><div>🔔 ¡Estás llegando!</div><button id="off">APAGAR ALARMA</button></div>
+
+<section id="sheet">
+ <div class="handle"></div>
+ <div class="head">
+  <div><div class="eyebrow">DESTINO</div><div id="status">Toca el mapa para elegir</div></div>
+  <button id="fav" class="ghost" aria-label="Guardar favorito"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
+ </div>
+
+ <div id="distwrap"><span id="dist">—</span></div>
+
+ <div id="chips" role="group" aria-label="Radio de aviso">
+  <button data-r="200">200 m</button><button data-r="500">500 m</button><button data-r="1000">1 km</button><button data-r="2000">2 km</button><button data-r="5000">5 km</button>
+ </div>
+ <select id="radius" hidden><option value="200">200</option><option value="500" selected>500</option><option value="1000">1000</option><option value="2000">2000</option><option value="5000">5000</option></select>
+
+ <label class="switch"><div><b>Modo pantalla apagada</b><span>Audio silencioso para mantener la app viva</span></div><input type="checkbox" id="keep" checked><i></i></label>
+
+ <div class="ctas">
+  <button id="go" class="cta" disabled>Activar alarma</button>
+  <button id="stop" class="cta stop" hidden>Detener alarma</button>
+ </div>
+
+ <div id="favs"></div>
+
+ <div class="tools"><button id="sim">Simular viaje</button><button id="diagbtn">Diagnóstico</button></div>
+ <div id="diagbox" hidden><div id="age"></div><pre id="log"></pre><button id="clr">Borrar registro</button></div>
+</section>
+
+<div id="alarm" hidden>
+ <div class="ripple"><span></span><span></span><span></span><div class="bell">🔔</div></div>
+ <h1>¡Estás llegando!</h1><p>Prepárate para bajar</p>
+ <button id="off">Apagar alarma</button>
+</div>
 <script src="vendor/leaflet.js"></script><script src="app.js"></script>
 </body></html>
