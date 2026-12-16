@@ -113,6 +113,7 @@ document.addEventListener('visibilitychange', () => {
 $('go').onclick = async () => {
   if (!dest) return;
   active = true; ringing = false;
+  setCollapsed(true);
   $('go').hidden = true; $('stop').hidden = false;
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
   if ($('keep').checked) {
@@ -131,6 +132,7 @@ function stopAll() {
   clearInterval(simTimer); simTimer = null;
   audio.pause(); wakeLock?.release?.().catch(() => {}); wakeLock = null;
   $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true;
+  setCollapsed(false);
   $('status').textContent = 'Alarma detenida.'; log('detenida');
 }
 $('stop').onclick = stopAll;
@@ -186,6 +188,21 @@ $('sim').onclick = () => {
     if (f >= 1) clearInterval(simTimer);
   }, 1000);
 };
+
+
+// ---------- panel desplegable (arrastra la barra o tócala) ----------
+const sheet = $('sheet');
+function setCollapsed(v) { sheet.classList.toggle('collapsed', v); LS.set('collapsed', v); setTimeout(() => { if (dest && me) fitBoth(); }, 380); }
+[$('grab'), document.querySelector('.head')].forEach(el => {
+  let y0 = null;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('#fav')) return; y0 = e.clientY; el.setPointerCapture?.(e.pointerId); });
+  el.addEventListener('pointerup', e => {
+    if (y0 == null) return; const dy = e.clientY - y0; y0 = null;
+    if (dy > 25) setCollapsed(true); else if (dy < -25) setCollapsed(false); else if (el.id === 'grab') setCollapsed(!sheet.classList.contains('collapsed'));
+  });
+  el.addEventListener('pointercancel', () => y0 = null);
+});
+if (LS.get('collapsed', false)) sheet.classList.add('collapsed');
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 renderFavs(); drawDest(); startWatch(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');

@@ -22,7 +22,7 @@
 </div>
 
 <section id="sheet">
- <div class="handle"></div>
+ <div id="grab"><div class="handle"></div></div>
  <div class="head">
   <div><div class="eyebrow">DESTINO</div><div id="status">Toca el mapa para elegir</div></div>
   <button id="fav" class="ghost" aria-label="Guardar favorito"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
@@ -30,6 +30,12 @@
 
  <div id="distwrap"><span id="dist"><small class="hint">Elige un destino</small></span></div>
 
+ <div class="ctas">
+  <button id="go" class="cta" disabled>Activar alarma</button>
+  <button id="stop" class="cta stop" hidden>Detener alarma</button>
+ </div>
+
+ <div id="more">
  <div id="chips" role="group" aria-label="Radio de aviso">
   <button data-r="200">200 m</button><button data-r="500">500 m</button><button data-r="1000">1 km</button><button data-r="2000">2 km</button><button data-r="5000">5 km</button>
  </div>
@@ -37,15 +43,11 @@
 
  <label class="switch"><div><b>Modo pantalla apagada</b><span>Audio silencioso para mantener la app viva</span></div><input type="checkbox" id="keep" checked><i></i></label>
 
- <div class="ctas">
-  <button id="go" class="cta" disabled>Activar alarma</button>
-  <button id="stop" class="cta stop" hidden>Detener alarma</button>
- </div>
-
  <div id="favs"></div>
 
  <div class="tools"><button id="sim">Simular viaje</button><button id="diagbtn">Diagnóstico</button></div>
  <div id="diagbox" hidden><div id="age"></div><pre id="log"></pre><button id="clr">Borrar registro</button></div>
+ </div>
 </section>
 
 <div id="alarm" hidden>
