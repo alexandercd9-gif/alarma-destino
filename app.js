@@ -29,7 +29,14 @@ function log(m) {
 
 // ---------- mapa ----------
 map = L.map('map', { zoomControl: false }).setView(dest ? [dest.lat, dest.lng] : [-12.05, -77.04], dest ? 14 : 12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+const MAPTILER_KEY = ''; // pega aquí tu clave de MapTiler
+const MAP_STYLE = 'streets-v2-dark'; // alternativas: 'streets-v2', 'dataviz-dark', 'basic-v2'
+if (MAPTILER_KEY) {
+  L.tileLayer(`https://api.maptiler.com/maps/${MAP_STYLE}/{z}/{x}/{y}{r}.png?key=${MAPTILER_KEY}`, { maxZoom: 20, tileSize: 512, zoomOffset: -1, detectRetina: false, attribution: '© MapTiler © OpenStreetMap' }).addTo(map);
+} else {
+  document.documentElement.classList.add('osm');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+}
 const pinIcon = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
 const meIcon = L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
 let meMarker;
