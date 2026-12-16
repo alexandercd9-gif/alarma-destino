@@ -66,3 +66,6 @@ pre{max-height:130px;overflow:auto;background:rgba(0,0,0,.35);padding:8px;border
 #off{width:min(88%,340px);height:68px;border-radius:34px;background:#fff;color:#b91c1c;font-size:20px;font-weight:800;box-shadow:0 14px 40px rgba(0,0,0,.35)}
 @keyframes rp{from{transform:scale(.5);opacity:1}to{transform:scale(1.9);opacity:0}}
 @keyframes sh{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55)}
+#dist .hint{font-size:20px;font-weight:600;margin:0}

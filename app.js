@@ -29,7 +29,7 @@ function log(m) {
 
 // ---------- mapa ----------
 map = L.map('map', { zoomControl: false }).setView(dest ? [dest.lat, dest.lng] : [-12.05, -77.04], dest ? 14 : 12);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
 const pinIcon = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
 const meIcon = L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
 let meMarker;
@@ -67,7 +67,8 @@ function hav(a, b) {
 const fmt = m => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m';
 const fmtHtml = m => m >= 1000 ? (m / 1000).toFixed(1) + '<small>km</small>' : Math.round(m) + '<small>m</small>';
 function updateDist() {
-  if (!dest || !me) return $('dist').textContent = '—';
+  if (!dest) return $('dist').innerHTML = '<small class="hint">Elige un destino</small>';
+  if (!me) return $('dist').innerHTML = '<small class="hint">Buscando GPS…</small>';
   $('dist').innerHTML = fmtHtml(hav(me, dest));
   meMarker ? meMarker.setLatLng(me) : (meMarker = L.marker(me, { icon: meIcon, interactive: false }).addTo(map));
 }
