@@ -197,18 +197,29 @@ $('sim').onclick = () => {
 
 
 // ---------- panel desplegable (arrastra la barra o tócala) ----------
-const sheet = $('sheet');
-function setCollapsed(v) { sheet.classList.toggle('collapsed', v); LS.set('collapsed', v); setTimeout(() => { if (dest && me) fitBoth(); }, 380); }
+const sheet = $('sheet'), more = $('more');
+let moreTimer;
+function setCollapsed(v, instant) {
+  clearTimeout(moreTimer);
+  sheet.classList.toggle('collapsed', v); LS.set('collapsed', v);
+  if (instant) more.style.maxHeight = v ? '0px' : 'none';
+  else if (v) { more.style.maxHeight = more.scrollHeight + 'px'; void more.offsetHeight; more.style.maxHeight = '0px'; }
+  else { more.style.maxHeight = more.scrollHeight + 'px'; moreTimer = setTimeout(() => more.style.maxHeight = 'none', 230); }
+  setTimeout(() => { if (dest && me) fitBoth(); }, 250);
+}
 [$('grab'), document.querySelector('.head')].forEach(el => {
-  let y0 = null;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('#fav')) return; y0 = e.clientY; el.setPointerCapture?.(e.pointerId); });
-  el.addEventListener('pointerup', e => {
-    if (y0 == null) return; const dy = e.clientY - y0; y0 = null;
-    if (dy > 25) setCollapsed(true); else if (dy < -25) setCollapsed(false); else if (el.id === 'grab') setCollapsed(!sheet.classList.contains('collapsed'));
+  let y0 = null, moved = false;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('#fav')) return; y0 = e.clientY; moved = false; el.setPointerCapture?.(e.pointerId); });
+  el.addEventListener('pointermove', e => {
+    if (y0 == null) return; const dy = e.clientY - y0;
+    if (dy > 12) { setCollapsed(true); moved = true; y0 = null; }
+    else if (dy < -12) { setCollapsed(false); moved = true; y0 = null; }
   });
+  el.addEventListener('pointerup', () => { if (y0 != null && !moved && el.id === 'grab') setCollapsed(!sheet.classList.contains('collapsed')); y0 = null; });
   el.addEventListener('pointercancel', () => y0 = null);
 });
-if (LS.get('collapsed', false)) sheet.classList.add('collapsed');
+setCollapsed(LS.get('collapsed', false), true);
+$('diagbtn').addEventListener('click', () => { if (!sheet.classList.contains('collapsed')) more.style.maxHeight = 'none'; });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 renderFavs(); drawDest(); startWatch(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');
