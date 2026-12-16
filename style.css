@@ -74,3 +74,4 @@ pre{max-height:130px;overflow:auto;background:rgba(0,0,0,.35);padding:8px;border
 
 .osm .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55)}
 #dist .hint{font-size:20px;font-weight:600;margin:0}
+.acts{display:flex;gap:8px;flex:none}

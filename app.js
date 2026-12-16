@@ -40,12 +40,16 @@ if (MAPTILER_KEY) {
 const pinIcon = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
 const meIcon = L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
 let meMarker;
-map.on('click', e => setDest(e.latlng.lat, e.latlng.lng));
-function setDest(lat, lng, name) {
+map.on('click', e => {
+  if (dest) { if (!active) $('status').textContent = 'Destino fijo · arrastra el pin o mantén presionado para moverlo'; return; }
+  setDest(e.latlng.lat, e.latlng.lng);
+});
+map.on('contextmenu', e => setDest(e.latlng.lat, e.latlng.lng));
+function setDest(lat, lng, name, noFit) {
   if (active) return;
   dest = { lat, lng, name: name || null }; LS.set('dest', dest); drawDest();
   $('status').textContent = name || 'Destino elegido en el mapa';
-  fitBoth();
+  if (!noFit) fitBoth();
 }
 function fitBoth() {
   const h = document.getElementById('sheet').offsetHeight;
@@ -56,7 +60,11 @@ function fitBoth() {
 function drawDest() {
   if (!dest) return;
   const r = +$('radius').value;
-  marker ? marker.setLatLng(dest) : (marker = L.marker(dest, { icon: pinIcon }).addTo(map));
+  if (marker) marker.setLatLng(dest);
+  else {
+    marker = L.marker(dest, { icon: pinIcon, draggable: true }).addTo(map);
+    marker.on('dragend', () => { const l = marker.getLatLng(); setDest(l.lat, l.lng, null, true); });
+  }
   circle ? circle.setLatLng(dest).setRadius(r) : (circle = L.circle(dest, { radius: r, color: '#ff7a1a', weight: 2, fillColor: '#ff7a1a', fillOpacity: .12 }).addTo(map));
   circle.setRadius(r); $('go').disabled = false; updateDist();
 }
@@ -119,6 +127,7 @@ document.addEventListener('visibilitychange', () => {
 $('go').onclick = async () => {
   if (!dest) return;
   active = true; ringing = false; inside = 0;
+  marker?.dragging.disable();
   setCollapsed(true);
   $('go').hidden = true; $('stop').hidden = false;
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
@@ -135,6 +144,7 @@ $('go').onclick = async () => {
 };
 function stopAll() {
   active = false; ringing = false; stopRing();
+  marker?.dragging.enable();
   clearInterval(simTimer); simTimer = null;
   audio.pause(); wakeLock?.release?.().catch(() => {}); wakeLock = null;
   $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true;
@@ -142,6 +152,12 @@ function stopAll() {
   $('status').textContent = 'Alarma detenida.'; log('detenida');
 }
 $('stop').onclick = stopAll;
+$('clear').onclick = () => {
+  if (active) return;
+  dest = null; LS.set('dest', null);
+  if (marker) { map.removeLayer(marker); marker = null; } if (circle) { map.removeLayer(circle); circle = null; }
+  $('go').disabled = true; $('status').textContent = 'Toca el mapa para elegir'; updateDist();
+};
 setInterval(() => tickAge(), 1000);
 function tickAge() { $('age').textContent = lastFix ? 'Último GPS hace ' + Math.round((Date.now() - lastFix) / 1000) + ' s' : 'Sin señal GPS aún'; }
 
@@ -205,11 +221,10 @@ function setCollapsed(v, instant) {
   if (instant) more.style.maxHeight = v ? '0px' : 'none';
   else if (v) { more.style.maxHeight = more.scrollHeight + 'px'; void more.offsetHeight; more.style.maxHeight = '0px'; }
   else { more.style.maxHeight = more.scrollHeight + 'px'; moreTimer = setTimeout(() => more.style.maxHeight = 'none', 230); }
-  setTimeout(() => { if (dest && me) fitBoth(); }, 250);
 }
 [$('grab'), document.querySelector('.head')].forEach(el => {
   let y0 = null, moved = false;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('#fav')) return; y0 = e.clientY; moved = false; el.setPointerCapture?.(e.pointerId); });
+  el.addEventListener('pointerdown', e => { if (e.target.closest('.ghost')) return; y0 = e.clientY; moved = false; el.setPointerCapture?.(e.pointerId); });
   el.addEventListener('pointermove', e => {
     if (y0 == null) return; const dy = e.clientY - y0;
     if (dy > 12) { setCollapsed(true); moved = true; y0 = null; }
