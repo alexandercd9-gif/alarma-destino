@@ -1,0 +1,164 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
+
+// ---------- audio (silencio para mantener viva la página + alarma) ----------
+function wav(rate, samples) {
+  const b = new ArrayBuffer(44 + samples.length * 2), v = new DataView(b);
+  const s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); s(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  s(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  samples.forEach((x, i) => v.setInt16(44 + i * 2, x, true));
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+const R = 22050;
+const silent = wav(R, Int16Array.from({ length: R * 2 }, (_, i) => (i % 2 ? 1 : -1))); // ruido inaudible
+const beep = wav(R, Int16Array.from({ length: R }, (_, i) => i < R * 0.5 ? Math.sign(Math.sin(2 * Math.PI * 880 * i / R)) * 26000 : 0));
+const audio = new Audio(); audio.loop = true; audio.setAttribute('playsinline', '');
+
+// ---------- estado ----------
+let map, dest = LS.get('dest', null), marker, circle, me, watchId = null, active = false, ringing = false,
+  wakeLock = null, vibTimer = null, lastFix = 0, simTimer = null;
+
+function log(m) {
+  const l = LS.get('log', []); l.push(new Date().toLocaleTimeString() + ' ' + m); while (l.length > 300) l.shift();
+  LS.set('log', l); $('log').textContent = l.slice(-60).join('\n'); $('log').scrollTop = 1e9;
+}
+
+// ---------- mapa ----------
+map = L.map('map', { zoomControl: false }).setView(dest ? [dest.lat, dest.lng] : [-12.05, -77.04], dest ? 14 : 12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+map.on('click', e => setDest(e.latlng.lat, e.latlng.lng));
+function setDest(lat, lng, name) {
+  if (active) return;
+  dest = { lat, lng, name: name || null }; LS.set('dest', dest); drawDest();
+  $('status').textContent = 'Destino elegido. Ajusta el radio y activa la alarma.';
+}
+function drawDest() {
+  if (!dest) return;
+  const r = +$('radius').value;
+  marker ? marker.setLatLng(dest) : (marker = L.marker(dest).addTo(map));
+  circle ? circle.setLatLng(dest).setRadius(r) : (circle = L.circle(dest, { radius: r, color: '#f97316' }).addTo(map));
+  circle.setRadius(r); $('go').disabled = false; updateDist();
+}
+$('radius').value = LS.get('radius', '500');
+$('radius').onchange = () => { LS.set('radius', $('radius').value); drawDest(); };
+
+function hav(a, b) {
+  const t = x => x * Math.PI / 180, dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+const fmt = m => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m';
+function updateDist() {
+  if (!dest || !me) return $('dist').textContent = '—';
+  $('dist').textContent = fmt(hav(me, dest));
+}
+
+// ---------- GPS ----------
+function onFix(lat, lng, acc, src) {
+  me = { lat, lng }; lastFix = Date.now(); updateDist();
+  const d = hav(me, dest);
+  log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m`);
+  if (active && !ringing && d <= +$('radius').value) ring();
+}
+function startWatch() {
+  if (!navigator.geolocation) { $('status').textContent = 'Este navegador no tiene GPS.'; return false }
+  watchId = navigator.geolocation.watchPosition(
+    p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'gps'),
+    e => { log('error GPS: ' + e.message); $('status').textContent = 'Error GPS: ' + e.message + ' (revisa permisos de ubicación)'; },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  return true;
+}
+$('locate').onclick = () => navigator.geolocation?.getCurrentPosition(p => {
+  me = { lat: p.coords.latitude, lng: p.coords.longitude }; map.setView(me, 15); updateDist();
+}, e => $('status').textContent = 'No pude obtener tu ubicación: ' + e.message, { enableHighAccuracy: true });
+
+// ---------- activar / detener ----------
+async function getWake() { try { wakeLock = await navigator.wakeLock?.request('screen') } catch {} }
+document.addEventListener('visibilitychange', () => {
+  log(document.hidden ? 'pantalla oculta/apagada' : 'pantalla visible');
+  if (!document.hidden && active) getWake();
+});
+
+$('go').onclick = async () => {
+  if (!dest) return;
+  active = true; ringing = false;
+  $('go').hidden = true; $('stop').hidden = false;
+  $('status').textContent = 'Alarma activa. Puedes bloquear el celular (prueba el modo pantalla apagada).';
+  if ($('keep').checked) {
+    audio.src = silent; try { await audio.play(); log('audio silencioso activo') } catch (e) { log('audio bloqueado: ' + e.message) }
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Alarma de destino activa', artist: 'Vigilando tu ubicación' });
+      navigator.mediaSession.setActionHandler('stop', stopAll);
+    }
+  }
+  getWake();
+  if (Notification?.permission === 'default') Notification.requestPermission();
+  startWatch(); log('alarma activada, radio ' + $('radius').value + ' m');
+};
+function stopAll() {
+  active = false; ringing = false; stopRing();
+  if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null;
+  clearInterval(simTimer); simTimer = null;
+  audio.pause(); wakeLock?.release?.().catch(() => {}); wakeLock = null;
+  $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true;
+  $('status').textContent = 'Alarma detenida.'; log('detenida');
+}
+$('stop').onclick = stopAll;
+setInterval(() => tickAge(), 1000);
+function tickAge() { $('age').textContent = lastFix ? 'Último GPS hace ' + Math.round((Date.now() - lastFix) / 1000) + ' s' : 'Sin señal GPS aún'; }
+
+// ---------- sonar ----------
+function ring() {
+  ringing = true; log('¡ALARMA!'); $('alarm').hidden = false;
+  audio.src = beep; audio.volume = 1; audio.play().catch(e => log('no pude sonar: ' + e.message));
+  const vib = () => navigator.vibrate?.([600, 300, 600, 300, 600]);
+  vib(); vibTimer = setInterval(vib, 3000);
+  try { new Notification('¡Estás llegando!', { body: 'Destino a menos de ' + fmt(+$('radius').value), requireInteraction: true, vibrate: [500, 200, 500] }) } catch {}
+}
+function stopRing() { clearInterval(vibTimer); navigator.vibrate?.(0); }
+$('off').onclick = stopAll;
+
+// ---------- extras ----------
+$('search').onclick = async () => {
+  const q = prompt('¿Qué dirección o lugar?'); if (!q) return;
+  try {
+    const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
+    if (!r[0]) return $('status').textContent = 'No encontré ese lugar.';
+    const lat = +r[0].lat, lng = +r[0].lon; map.setView([lat, lng], 15); setDest(lat, lng, r[0].display_name.split(',')[0]);
+  } catch { $('status').textContent = 'Sin conexión para buscar. Toca el mapa.' }
+};
+function renderFavs() {
+  const f = LS.get('favs', []); $('favs').innerHTML = '';
+  f.forEach((x, i) => {
+    const b = document.createElement('button'); b.textContent = '★ ' + x.name;
+    b.onclick = () => { map.setView([x.lat, x.lng], 15); setDest(x.lat, x.lng, x.name) };
+    b.oncontextmenu = e => { e.preventDefault(); if (confirm('¿Borrar ' + x.name + '?')) { f.splice(i, 1); LS.set('favs', f); renderFavs() } };
+    $('favs').appendChild(b);
+  });
+}
+$('fav').onclick = () => {
+  if (!dest) return; const n = prompt('Nombre del favorito (casa, trabajo…)', dest.name || ''); if (!n) return;
+  const f = LS.get('favs', []); f.push({ name: n, lat: dest.lat, lng: dest.lng }); LS.set('favs', f); renderFavs();
+};
+$('clr').onclick = () => { LS.set('log', []); $('log').textContent = ''; };
+
+// Simulador: recorre una línea recta hacia el destino sin moverte (prueba el sonido/vibración)
+$('sim').onclick = () => {
+  if (!dest) return $('status').textContent = 'Primero elige un destino.';
+  if (!active) $('go').click();
+  const start = me || { lat: dest.lat + 0.02, lng: dest.lng + 0.02 }; let k = 0; clearInterval(simTimer);
+  if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  simTimer = setInterval(() => {
+    k++; const f = Math.min(k / 20, 1);
+    onFix(start.lat + (dest.lat - start.lat) * f, start.lng + (dest.lng - start.lng) * f, 5, 'sim');
+    if (f >= 1) clearInterval(simTimer);
+  }, 1000);
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+renderFavs(); drawDest(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');
+window.__test = { onFix, get ringing() { return ringing } };
