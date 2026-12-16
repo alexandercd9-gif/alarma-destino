@@ -77,27 +77,31 @@ function updateDist() {
   if (!dest) return $('dist').innerHTML = '<small class="hint">Elige un destino</small>';
   if (!me) return $('dist').innerHTML = '<small class="hint">Buscando GPS…</small>';
   $('dist').innerHTML = fmtHtml(hav(me, dest));
-  meMarker ? meMarker.setLatLng(me) : (meMarker = L.marker(me, { icon: meIcon, interactive: false }).addTo(map));
 }
 
 // ---------- GPS ----------
+let firstFix = true;
 function onFix(lat, lng, acc, src) {
-  me = { lat, lng }; lastFix = Date.now(); updateDist();
+  if (src === 'gps' && simTimer) return;
+  me = { lat, lng }; lastFix = Date.now();
+  meMarker ? meMarker.setLatLng(me) : (meMarker = L.marker(me, { icon: meIcon, interactive: false }).addTo(map));
+  updateDist();
+  if (firstFix && src === 'gps') { firstFix = false; dest ? fitBoth() : map.setView(me, 16); }
+  if (!dest) return;
   const d = hav(me, dest);
-  log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m`);
+  if (active) log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m`);
   if (active && !ringing && d <= +$('radius').value) ring();
 }
 function startWatch() {
+  if (watchId != null) return true;
   if (!navigator.geolocation) { $('status').textContent = 'Este navegador no tiene GPS.'; return false }
   watchId = navigator.geolocation.watchPosition(
     p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'gps'),
-    e => { log('error GPS: ' + e.message); $('status').textContent = 'Error GPS: ' + e.message + ' (revisa permisos de ubicación)'; },
+    e => { log('error GPS: ' + e.message); $('status').textContent = e.code === 1 ? 'Permite la ubicación para este sitio (Ajustes → Safari → Ubicación)' : 'No pude obtener el GPS: ' + e.message; },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   return true;
 }
-$('locate').onclick = () => navigator.geolocation?.getCurrentPosition(p => {
-  me = { lat: p.coords.latitude, lng: p.coords.longitude }; map.setView(me, 15); updateDist();
-}, e => $('status').textContent = 'No pude obtener tu ubicación: ' + e.message, { enableHighAccuracy: true });
+$('locate').onclick = () => { if (me) map.setView(me, Math.max(map.getZoom(), 16)); else { firstFix = true; startWatch(); } };
 
 // ---------- activar / detener ----------
 async function getWake() { try { wakeLock = await navigator.wakeLock?.request('screen') } catch {} }
@@ -124,7 +128,6 @@ $('go').onclick = async () => {
 };
 function stopAll() {
   active = false; ringing = false; stopRing();
-  if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null;
   clearInterval(simTimer); simTimer = null;
   audio.pause(); wakeLock?.release?.().catch(() => {}); wakeLock = null;
   $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true;
@@ -177,7 +180,6 @@ $('sim').onclick = () => {
   if (!dest) return $('status').textContent = 'Primero elige un destino.';
   if (!active) $('go').click();
   const start = me || { lat: dest.lat + 0.02, lng: dest.lng + 0.02 }; let k = 0; clearInterval(simTimer);
-  if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
   simTimer = setInterval(() => {
     k++; const f = Math.min(k / 20, 1);
     onFix(start.lat + (dest.lat - start.lat) * f, start.lng + (dest.lng - start.lng) * f, 5, 'sim');
@@ -186,5 +188,5 @@ $('sim').onclick = () => {
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-renderFavs(); drawDest(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');
+renderFavs(); drawDest(); startWatch(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');
 window.__test = { onFix, get ringing() { return ringing } };
