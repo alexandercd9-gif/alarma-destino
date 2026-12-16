@@ -30,7 +30,7 @@ function log(m) {
 // ---------- mapa ----------
 map = L.map('map', { zoomControl: false }).setView(dest ? [dest.lat, dest.lng] : [-12.05, -77.04], dest ? 14 : 12);
 const MAPTILER_KEY = 'sr4N1gZft0xFncpis95G'; // clave pública, restringida al dominio de la app
-const MAP_STYLE = 'streets-v2-dark'; // alternativas: 'streets-v2', 'dataviz-dark', 'basic-v2'
+const MAP_STYLE = 'streets-v2'; // alternativas: 'streets-v2', 'dataviz-dark', 'basic-v2'
 if (MAPTILER_KEY) {
   L.tileLayer(`https://api.maptiler.com/maps/${MAP_STYLE}/{z}/{x}/{y}{r}.png?key=${MAPTILER_KEY}`, { maxZoom: 20, tileSize: 512, zoomOffset: -1, detectRetina: false, attribution: '© MapTiler © OpenStreetMap' }).addTo(map);
 } else {
