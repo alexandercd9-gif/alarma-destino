@@ -80,3 +80,4 @@ html,body,#map,#sheet,#top{-webkit-user-select:none;user-select:none;-webkit-tou
 .leaflet-container,.leaflet-container *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 .leaflet-container svg,.leaflet-container img{-webkit-user-drag:none;outline:none}
 .leaflet-interactive:focus{outline:none}
+#ver{margin-left:8px;font-size:10px;letter-spacing:.04em;font-weight:600;color:var(--mut);opacity:.8}

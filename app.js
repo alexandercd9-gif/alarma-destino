@@ -1,4 +1,5 @@
 'use strict';
+const VERSION = 24, BUILT = '16/12 20:30';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -301,4 +302,5 @@ if ('serviceWorker' in navigator) {
   });
 }
 renderFavs(); drawDest(); startWatch(); renderLog();
+$('ver').textContent = 'v' + VERSION + ' · ' + BUILT; log('versión ' + VERSION + ' (' + BUILT + ')');
 window.__test = { onFix, get ringing() { return ringing } };
