@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 31, BUILT = '17/12 07:27';
+const VERSION = 32, BUILT = '17/12 07:29';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -107,6 +107,20 @@ function cancelFalseAlarm(d) {
   lastGood = { t: Date.now(), d, v: lastGood ? lastGood.v : 0 }; fixes = [];
   $('status').textContent = `Falsa alarma: sigues a ${fmt(d)} · seguimos vigilando`;
 }
+let route = null, routeBusy = false, lastRouteTry = 0, speedEMA = 0;
+async function fetchRoute() {
+  if (!$('route').checked || routeBusy || !me || !dest) return;
+  const now = Date.now(); if (now - lastRouteTry < 20000) return; lastRouteTry = now; routeBusy = true;
+  const from = { ...me }, ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${dest.lng},${dest.lat}?overview=false`, { signal: ctl.signal });
+    const jr = await r.json(), rt = jr.routes && jr.routes[0];
+    if (!rt) throw new Error(jr.code || 'sin ruta');
+    route = { fixT: now, dist: rt.distance, dur: rt.duration };
+    log(`ruta OSRM: ${fmt(rt.distance)} por calles · ${Math.max(1, Math.round(rt.duration / 60))} min`);
+  } catch (e) { log('ruta no disponible: ' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message) + ' · uso línea recta'); }
+  finally { clearTimeout(to); routeBusy = false; }
+}
 let inside = 0, fixes = [], lastGood = null, lastPoll = 0, lastEstLog = 0;
 function recordFix(d, speed) {
   const now = Date.now(); fixes.push({ t: now, d }); fixes = fixes.filter(f => now - f.t < 60000);
@@ -140,10 +154,17 @@ setInterval(() => {
     navigator.geolocation.getCurrentPosition(p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'poll', p.timestamp, p.coords.speed), () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
   }
   const el = (now - lastGood.t) / 1000;
-  if (el > 15 && lastGood.v > 0.5) {
-    const est = lastGood.d - 1.1 * lastGood.v * el; // 1.1 = suponer algo más de velocidad: avisa un poco antes, no después
-    if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m (v ${lastGood.v.toFixed(1)} m/s) · audio ${audio.paused ? 'PAUSADO' : 'activo'}`); }
-    if (est <= +$('radius').value) { log('¡ALARMA estimada! (sin GPS)'); ring('est'); }
+  if (el > 15) {
+    let est = null, how = 'línea recta', vUse = lastGood.v, limit = +$('radius').value;
+    if (route && now - route.fixT < 900000) {              // distancia real por calles (OSRM)
+      vUse = speedEMA > 0.5 ? speedEMA : lastGood.v;
+      if (vUse > 0.5) { est = route.dist - 1.1 * vUse * ((now - route.fixT) / 1000); how = 'ruta'; limit = limit * 1.25; } // la ruta es más larga que la línea recta
+    }
+    if (est === null && lastGood.v > 0.5) { est = lastGood.d - 1.1 * lastGood.v * el; vUse = lastGood.v; } // respaldo: línea recta
+    if (est !== null) {
+      if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m por ${how} (v ${vUse.toFixed(1)} m/s) · audio ${audio.paused ? 'PAUSADO' : 'activo'}`); }
+      if (est <= limit) { log(`¡ALARMA estimada! (sin GPS, por ${how})`); ring('est'); }
+    }
   }
 }, 2000);
 function onFix(lat, lng, acc, src, ts, speed) {
@@ -155,7 +176,11 @@ function onFix(lat, lng, acc, src, ts, speed) {
   if (!dest) return;
   const d = hav(me, dest);
   const age = ts ? Math.round((Date.now() - ts) / 1000) : 0;
-  if (age <= 20 && (acc || 0) <= 150) recordFix(d, speed);
+  if (age <= 20 && (acc || 0) <= 150) {
+    recordFix(d, speed);
+    if (speed != null && speed >= 0) speedEMA = speedEMA ? 0.6 * speedEMA + 0.4 * speed : speed;
+    if (active && !ringing && src !== 'sim') fetchRoute();
+  }
   if (active) log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m edad ${age}s`);
   if (active && ringing && ringSource === 'est' && src !== 'sim' && age <= 20 && (acc || 0) <= 100 && d > +$('radius').value * 1.5) { cancelFalseAlarm(d); return; }
   if (!active || ringing) return;
@@ -187,8 +212,8 @@ $('go').onclick = async () => {
   unlockWebAudio();
   // desbloquear el reproductor de respaldo durante el toque del usuario (iOS lo exige)
   try { alarmAudio.muted = true; alarmAudio.play().then(() => { alarmAudio.pause(); alarmAudio.currentTime = 0; alarmAudio.muted = false; }).catch(() => { alarmAudio.muted = false; }); } catch {}
-  log(`──── nueva alarma · v${VERSION} · ${$('mix').checked ? 'mezcla con música' : 'audio normal'} · radio ${$('radius').value} m ────`);
-  active = true; ringing = false; inside = 0; fixes = []; lastGood = null;
+  log(`──── nueva alarma · v${VERSION} · ${$('mix').checked ? 'mezcla con música' : 'audio normal'} · ${$('route').checked ? 'con ruta OSRM' : 'sin ruta'} · radio ${$('radius').value} m ────`);
+  active = true; ringing = false; inside = 0; fixes = []; lastGood = null; route = null; lastRouteTry = 0; speedEMA = 0;
   marker?.dragging.disable();
   setCollapsed(true);
   $('go').hidden = true; $('stop').hidden = false;
@@ -339,6 +364,7 @@ function setCollapsed(v, instant) {
   el.addEventListener('pointercancel', () => y0 = null);
 });
 setCollapsed(LS.get('collapsed', false), true);
+$('route').checked = LS.get('route', true); $('route').onchange = () => LS.set('route', $('route').checked);
 $('mix').checked = LS.get('mix', false); $('mix').onchange = () => LS.set('mix', $('mix').checked);
 $('diagbtn').addEventListener('click', () => { if (!sheet.classList.contains('collapsed')) more.style.maxHeight = 'none'; });
 
