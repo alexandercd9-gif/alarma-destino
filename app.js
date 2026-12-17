@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 28, BUILT = '16/12 20:55';
+const VERSION = 29, BUILT = '16/12 21:01';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -18,6 +18,7 @@ const R = 22050;
 const silent = wav(R, Int16Array.from({ length: R * 2 }, (_, i) => (i % 2 ? 1 : -1))); // ruido inaudible
 const beep = wav(R, Int16Array.from({ length: R }, (_, i) => i < R * 0.5 ? Math.sign(Math.sin(2 * Math.PI * 880 * i / R)) * 26000 : 0));
 const audio = new Audio(); audio.loop = true; audio.setAttribute('playsinline', '');
+const alarmAudio = new Audio(beep); alarmAudio.loop = true; alarmAudio.setAttribute('playsinline', ''); // respaldo para la alarma
 // Si otra app (música, llamada) o el sistema pausa nuestro audio, intentar recuperarlo al instante
 audio.addEventListener('pause', () => {
   if (!active || ringing || audio.ended) return;
@@ -175,6 +176,9 @@ document.addEventListener('visibilitychange', () => {
 
 $('go').onclick = async () => {
   if (!dest) return;
+  // desbloquear el reproductor de respaldo durante el toque del usuario (iOS lo exige)
+  try { alarmAudio.muted = true; alarmAudio.play().then(() => { alarmAudio.pause(); alarmAudio.currentTime = 0; alarmAudio.muted = false; }).catch(() => { alarmAudio.muted = false; }); } catch {}
+  log(`──── nueva alarma · v${VERSION} · ${$('mix').checked ? 'mezcla con música' : 'audio normal'} · radio ${$('radius').value} m ────`);
   active = true; ringing = false; inside = 0; fixes = []; lastGood = null;
   marker?.dragging.disable();
   setCollapsed(true);
@@ -220,16 +224,23 @@ function ring() {
   ringTimer = setInterval(() => { if (ringing && audio.paused) playBeep(); }, 1500);
   const vib = () => navigator.vibrate?.([600, 300, 600, 300, 600]);
   vib(); vibTimer = setInterval(vib, 3000);
-  try { new Notification('¡Estás llegando!', { body: 'Destino a menos de ' + fmt(+$('radius').value), requireInteraction: true, vibrate: [500, 200, 500] }) } catch {}
+  try { new Notification('¡Estás llegando!', { body: 'Destino a menos de ' + fmt(+$('radius').value), tag: 'alarma-destino', renotify: true, requireInteraction: true, vibrate: [500, 200, 500] }) } catch {}
 }
-let ringTimer;
+let ringTimer, beepWatch;
 function playBeep() {
   try { navigator.audioSession && (navigator.audioSession.type = 'playback'); } catch {}
   audio.loop = true; audio.muted = false;
   if (!audio.src.endsWith(beep.split('/').pop())) audio.src = beep;
-  audio.play().then(() => log('sonando'), e => log('no pude sonar: ' + e.name + ' ' + e.message));
+  let ok = false;
+  audio.play().then(() => { ok = true; log('sonando'); }, e => log('no pude sonar: ' + e.name + ' ' + e.message));
+  clearTimeout(beepWatch);
+  beepWatch = setTimeout(() => {
+    if (ok || !ringing) return;
+    log('el audio no arrancó en 3 s · probando reproductor 2');
+    alarmAudio.play().then(() => log('sonando (reproductor 2)'), e => log('reproductor 2 falló: ' + e.name));
+  }, 3000);
 }
-function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); navigator.vibrate?.(0); }
+function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); clearTimeout(beepWatch); alarmAudio.pause(); navigator.vibrate?.(0); }
 $('delay').onclick = () => {
   if (!dest) return $('status').textContent = 'Primero elige un destino.';
   if (!active) $('go').click();
@@ -263,6 +274,12 @@ function renderFavs() {
 $('fav').onclick = () => {
   if (!dest) return; const n = prompt('Nombre del favorito (casa, trabajo…)', dest.name || ''); if (!n) return;
   const f = LS.get('favs', []); f.push({ name: n, lat: dest.lat, lng: dest.lng }); LS.set('favs', f); renderFavs();
+};
+$('copy').onclick = async () => {
+  const txt = LS.get('log', []).join('\n');
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copiado ✓'; }
+  catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); $('copy').textContent = 'Copiado ✓'; } catch { $('copy').textContent = 'No se pudo copiar'; } ta.remove(); }
+  setTimeout(() => $('copy').textContent = 'Copiar registro', 2000);
 };
 $('clr').onclick = () => { LS.set('log', []); $('log').textContent = ''; };
 
