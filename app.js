@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 37, BUILT = '17/12 08:05';
+const VERSION = 38, BUILT = '17/12 15:15';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
