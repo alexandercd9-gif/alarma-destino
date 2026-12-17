@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 47, BUILT = '17/12 16:35';
+const VERSION = 48, BUILT = '17/12 18:08';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -21,6 +21,9 @@ function showVpInfo() {
 }
 // reacomodar al abrir (igual que la PWA de AVIERIX): suelta el teclado y vuelve al origen
 [0, 150, 400, 900].forEach(ms => setTimeout(() => { const a = document.activeElement; if (a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && ms) return; window.scrollTo(0, 0); }, ms));
+// si iOS dejó la ventana corta, volver al origen y medir otra vez (al volver a la app, al cambiar de pestaña y tras soltar el mapa)
+window.reflow = () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; window.scrollTo(0, 0); fixViewport(); showVpInfo(); };
+['pageshow', 'focus', 'visibilitychange', 'touchend'].forEach(ev => addEventListener(ev, () => { setTimeout(reflow, 60); setTimeout(reflow, 500); }, { passive: true }));
 fixViewport(); addEventListener('resize', () => { fixViewport(); showVpInfo(); }); addEventListener('orientationchange', () => setTimeout(fixViewport, 300));
 
 // ---------- audio (silencio para mantener viva la página + alarma) ----------
@@ -404,6 +407,7 @@ if (!alarms) { alarms = LS.get('favs', []).map(f => ({ id: uid(), name: f.name, 
 let toastT;
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
 function showView(v) {
+  setTimeout(() => window.reflow && reflow(), 120);
   view = v;
   document.body.className = 'v-' + v + (active ? ' act' : '');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
