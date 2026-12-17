@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 42, BUILT = '17/12 15:33';
+const VERSION = 43, BUILT = '17/12 15:35';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -10,6 +10,7 @@ function fixViewport() {
   const gap = (navigator.standalone && innerHeight > innerWidth && screen.height > innerHeight) ? Math.round(screen.height - innerHeight) : 0;
   document.documentElement.style.setProperty('--dy', gap + 'px');
   document.documentElement.style.setProperty('--tbb', gap > 20 ? '4px' : '20px');
+  document.documentElement.classList.toggle('gap', gap > 20);
   return gap;
 }
 function showVpInfo() {

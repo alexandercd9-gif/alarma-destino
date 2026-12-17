@@ -156,3 +156,6 @@ body:not(.v-new) #searchbar{display:none}
 /* la barra se esconde al desplazarse o mover el mapa */
 #tabbar{transition:transform .25s ease,opacity .2s ease}
 body.hide-tabs #tabbar{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}
+
+/* franja que iOS deja sin usar: se vuelve la base blanca de la barra */
+html.gap,html.gap body{background:#fff}
