@@ -1,7 +1,15 @@
 'use strict';
-const VERSION = 38, BUILT = '17/12 15:15';
+const VERSION = 39, BUILT = '17/12 15:18';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
+
+// ---------- altura real de la pantalla (iPhone instalado: el área visible puede quedar corta) ----------
+function fixViewport() {
+  const gap = (navigator.standalone && innerHeight > innerWidth && screen.height > innerHeight) ? Math.round(screen.height - innerHeight) : 0;
+  document.documentElement.style.setProperty('--dy', gap + 'px');
+  return gap;
+}
+fixViewport(); addEventListener('resize', fixViewport); addEventListener('orientationchange', () => setTimeout(fixViewport, 300));
 
 // ---------- audio (silencio para mantener viva la página + alarma) ----------
 function wav(rate, samples) {
@@ -490,4 +498,5 @@ if ('serviceWorker' in navigator && !NATIVE) {
 }
 initUI(); startWatch(); renderLog();
 $('ver').textContent = 'v' + VERSION + ' · ' + BUILT; log('versión ' + VERSION + ' (' + BUILT + ')');
+log(`pantalla: ventana ${innerWidth}x${innerHeight} · pantalla ${screen.width}x${screen.height} · instalada ${!!navigator.standalone} · ajuste ${fixViewport()} px`);
 window.__test = { onFix, get ringing() { return ringing }, get alarms() { return alarms }, setView: v => showView(v) };

@@ -1,4 +1,4 @@
-:root{--bg:#faf7f2;--card:#fff;--line:#eee7dc;--tx:#1f2430;--mut:#7d8497;--acc:#ff7a1a;--acc2:#ffb347;--accs:#fff1e3;--ok:#1f9d63;--danger:#d93a2f;--sh:0 6px 24px rgba(60,40,10,.10);--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top);--tbb:max(10px,calc(env(safe-area-inset-bottom) - 14px))}
+:root{--bg:#faf7f2;--card:#fff;--line:#eee7dc;--tx:#1f2430;--mut:#7d8497;--acc:#ff7a1a;--acc2:#ffb347;--accs:#fff1e3;--ok:#1f9d63;--danger:#d93a2f;--sh:0 6px 24px rgba(60,40,10,.10);--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top);--tbb:20px;--dy:0px}
 [hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;overflow:hidden}
@@ -151,3 +151,8 @@ body:not(.v-new) #searchbar{display:none}
 #off{width:min(88%,340px);height:68px;border-radius:34px;background:#fff;color:#b91c1c;font-size:20px;font-weight:800;box-shadow:0 14px 40px rgba(0,0,0,.35)}
 @keyframes rp{from{transform:scale(.5);opacity:1}to{transform:scale(1.9);opacity:0}}
 @keyframes sh{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+
+/* iPhone instalado: el área visible puede quedar más corta que la pantalla (--dy la mide en JS) */
+#map,.page,#menu,#blackout,#alarm{bottom:calc(0px - var(--dy))}
+#tabbar,#locate,#hint,#npanel{transform:translateY(var(--dy))}
+#toast{transform:translate(-50%,var(--dy))}
