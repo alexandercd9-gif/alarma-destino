@@ -2,59 +2,108 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Alarma de Destino</title>
-<meta name="theme-color" content="#0b1020">
+<meta name="theme-color" content="#faf7f2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css"></head>
-<body>
+<body class="v-home">
 <div id="map"></div>
 
-<div id="top">
+<!-- ============ INICIO ============ -->
+<main id="home" class="page">
+ <h1>Alarmas</h1>
+ <div class="free"><span>🧡</span><div><b>Gratis para todos</b><small>Sin anuncios, sin suscripción</small></div></div>
+
+ <section id="live" class="card live" hidden>
+  <div class="eyebrow">ALARMA ACTIVA</div>
+  <div id="livename" class="title"></div>
+  <div id="dist" class="bigdist"><small class="hint">Buscando GPS…</small></div>
+  <div id="status" class="stat">Toca el mapa para elegir</div>
+  <button id="dark" class="btn soft">🌙 Pantalla negra · ahorra batería</button>
+  <button id="stop" class="btn ghostbtn">Detener alarma</button>
+ </section>
+
+ <div id="list"></div>
+ <div id="empty" class="empty" hidden>
+  <div class="bigicon">📍</div>
+  <b>Aún no tienes alarmas</b>
+  <span>Toca <b>+</b>, elige tu parada en el mapa y duérmete tranquilo.</span>
+ </div>
+</main>
+
+<!-- ============ AJUSTES ============ -->
+<main id="settings" class="page">
+ <h1>Ajustes</h1>
+
+ <h2>Viaje</h2>
+ <div class="card">
+  <div class="row col"><b>Voy en</b><span class="sub">Ajusta cuándo se estima la llegada sin GPS</span>
+   <div class="modes"><button data-m="veh">🚌 Vehículo</button><button data-m="walk">🚶 Caminando</button></div></div>
+  <label class="row"><div><b>Modo pantalla apagada</b><span class="sub">Audio silencioso que mantiene la app viva</span></div><input type="checkbox" id="keep" checked><i class="sw"></i></label>
+  <label class="row"><div><b>Calcular por calles</b><span class="sub">Envía tu ubicación a un servicio público de rutas (OSRM)</span></div><input type="checkbox" id="route" checked><i class="sw"></i></label>
+  <label class="row"><div><b>Mezclar con mi música</b><span class="sub">Experimental: puede fallar</span></div><input type="checkbox" id="mix"><i class="sw"></i></label>
+ </div>
+
+ <h2>Pruebas</h2>
+ <div class="card">
+  <button id="test" class="row link"><b>Probar sonido</b><span class="chev">›</span></button>
+  <button id="delay" class="row link"><div><b>Alarma en 15 s</b><span class="sub">Usa tu última alarma; bloquea el celular y espera</span></div><span class="chev">›</span></button>
+  <button id="sim" class="row link"><div><b>Simular viaje</b><span class="sub">Usa tu última alarma</span></div><span class="chev">›</span></button>
+  <button id="diagbtn" class="row link"><b>Diagnóstico</b><span class="chev">›</span></button>
+  <div id="diagbox" hidden><div id="age"></div><div class="mut">Lo más reciente aparece arriba</div><pre id="log"></pre><button id="copy">Copiar registro</button> <button id="clr">Borrar registro</button></div>
+ </div>
+
+ <h2>Acerca de</h2>
+ <div class="card">
+  <div class="row"><div><b>Alarma de Destino</b><span class="sub">Hecha gratis, para todos · <span id="ver"></span></span></div></div>
+ </div>
+</main>
+
+<!-- ============ MAPA (vista) ============ -->
+<div id="mpill"><b id="mname"></b><span id="mdist"></span></div>
+<button class="locbtn" id="locate" aria-label="Mi ubicación"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+
+<!-- ============ NUEVA ALARMA ============ -->
+<div id="newui">
+ <div id="nbar">
+  <button id="ncancel" class="circ" aria-label="Cancelar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <b>Nueva alarma</b>
+  <button id="go" class="pillbtn" disabled>Iniciar</button>
+ </div>
  <div id="searchbar">
   <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-  <input id="q" type="search" placeholder="¿A dónde vas?" enterkeyhint="search" autocomplete="off">
+  <input id="q" type="search" placeholder="Buscar una ubicación" enterkeyhint="search" autocomplete="off">
   <button id="search" aria-label="Buscar">Ir</button>
  </div>
- <button id="locate" class="round" aria-label="Mi ubicación"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+ <div id="hint"><span>👆</span><div>Toca cualquier lugar del mapa para seleccionar una ubicación</div><button id="hintx" aria-label="Cerrar">✕</button></div>
+ <section id="npanel" hidden>
+  <input id="aname" placeholder="Nombre (casa, trabajo, paradero…)" maxlength="40" autocomplete="off">
+  <div id="ndist" class="ndist"></div>
+  <div class="lbl">Avisarme a</div>
+  <div id="chips" role="group" aria-label="Radio de aviso">
+   <button data-r="100">100 m</button><button data-r="200">200 m</button><button data-r="500">500 m</button><button data-r="1000">1 km</button><button data-r="2000">2 km</button><button data-r="5000">5 km</button>
+  </div>
+  <select id="radius" hidden><option value="100">100</option><option value="200">200</option><option value="500" selected>500</option><option value="1000">1000</option><option value="2000">2000</option><option value="5000">5000</option></select>
+  <div class="lbl">Voy en</div>
+  <div class="modes"><button data-m="veh">🚌 Vehículo</button><button data-m="walk">🚶 Caminando</button></div>
+ </section>
 </div>
 
-<section id="sheet">
- <div id="grab"><div class="handle"></div></div>
- <div class="head">
-  <div><div class="eyebrow">DESTINO <span id="ver"></span></div><div id="status">Toca el mapa para elegir</div></div>
-  <div class="acts"><button id="clear" class="ghost" aria-label="Quitar destino"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button id="fav" class="ghost" aria-label="Guardar favorito"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg></button></div>
+<!-- ============ BARRA INFERIOR ============ -->
+<nav id="tabbar">
+ <div id="tabs">
+  <button data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></button>
+  <button data-v="map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span>Mapa</span></button>
+  <button data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ajustes</span></button>
  </div>
+ <button id="plus" aria-label="Nueva alarma"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+</nav>
 
- <div id="distwrap"><span id="dist"><small class="hint">Elige un destino</small></span></div>
-
- <div class="ctas">
-  <button id="go" class="cta" disabled>Activar alarma</button>
-  <button id="stop" class="cta stop" hidden>Detener alarma</button>
- </div>
-
- <button id="dark" hidden>🌙 Pantalla negra · ahorra batería y mantiene el GPS</button>
- <div id="more">
- <div id="modes"><span>Voy en</span><button data-m="veh">🚌 Vehículo</button><button data-m="walk">🚶 Caminando</button></div>
- <div id="chips" role="group" aria-label="Radio de aviso">
-  <button data-r="100">100 m</button><button data-r="200">200 m</button><button data-r="500">500 m</button><button data-r="1000">1 km</button><button data-r="2000">2 km</button><button data-r="5000">5 km</button>
- </div>
- <select id="radius" hidden><option value="100">100</option><option value="200">200</option><option value="500" selected>500</option><option value="1000">1000</option><option value="2000">2000</option><option value="5000">5000</option></select>
-
- <label class="switch"><div><b>Modo pantalla apagada</b><span>Audio silencioso para mantener la app viva</span></div><input type="checkbox" id="keep" checked><i></i></label>
-
- <label class="switch"><div><b>Calcular por calles (OSRM)</b><span>Envía tu ubicación a un servicio público de rutas</span></div><input type="checkbox" id="route" checked><i></i></label>
-
- <label class="switch"><div><b>Mezclar con mi música</b><span>Experimental: no pausa tu música (puede fallar)</span></div><input type="checkbox" id="mix"><i></i></label>
-
- <div id="favs"></div>
-
- <div class="tools"><button id="test">Probar sonido</button><button id="delay">Alarma en 15 s</button><button id="sim">Simular viaje</button><button id="diagbtn">Diagnóstico</button></div>
- <div id="diagbox" hidden><div id="age"></div><div class="mut">Lo más reciente aparece arriba</div><pre id="log"></pre><button id="copy">Copiar registro</button> <button id="clr">Borrar registro</button></div>
- </div>
-</section>
+<div id="toast" hidden></div>
+<div id="menu" hidden><div class="msheet"><b id="mtitle"></b><button id="m-ren">Cambiar nombre</button><button id="m-del" class="danger">Eliminar</button><button id="m-x">Cancelar</button></div></div>
 
 <div id="blackout" hidden><div id="bdist">…</div><div class="bhint">Alarma activa · toca dos veces para salir</div></div>
 <div id="alarm" hidden>

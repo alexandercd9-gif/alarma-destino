@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 36, BUILT = '17/12 08:00';
+const VERSION = 37, BUILT = '17/12 08:05';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -28,7 +28,7 @@ audio.addEventListener('pause', () => {
 if ('mediaSession' in navigator) { try { navigator.mediaSession.setActionHandler('play', () => audio.play()); } catch {} }
 
 // ---------- estado ----------
-let map, dest = null, marker, circle, me, watchId = null, active = false, ringing = false,
+let view = 'home', map, dest = null, marker, circle, me, watchId = null, active = false, ringing = false,
   wakeLock = null, vibTimer = null, lastFix = 0, simTimer = null;
 
 function renderLog() { $('log').textContent = LS.get('log', []).slice(-120).reverse().join('\n'); $('log').scrollTop = 0; }
@@ -51,22 +51,30 @@ if (MAPTILER_KEY) {
 const pinIcon = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
 const meIcon = L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
 let meMarker;
-map.on('click', e => {
-  if (dest) { if (!active) $('status').textContent = 'Destino fijo · arrastra el pin o mantén presionado para moverlo'; return; }
-  setDest(e.latlng.lat, e.latlng.lng);
-});
-map.on('contextmenu', e => setDest(e.latlng.lat, e.latlng.lng));
+map.on('click', e => { if (view !== 'new' || dest || active) return; setDest(e.latlng.lat, e.latlng.lng); });
+map.on('contextmenu', e => { if (view === 'new' && !active) setDest(e.latlng.lat, e.latlng.lng); });
+let nameDirty = false;
 function setDest(lat, lng, name, noFit) {
   if (active) return;
-  dest = { lat, lng, name: name || null }; LS.set('dest', dest); drawDest();
-  $('status').textContent = name || 'Destino elegido en el mapa';
+  dest = { lat, lng, name: name || null }; drawDest();
+  $('hint').hidden = true; $('npanel').hidden = false; $('go').disabled = false; layoutNew();
+  if (name && !nameDirty) $('aname').value = name;
+  else if (!name && !nameDirty) { $('aname').value = ''; reverseName(lat, lng); }
   if (!noFit) fitBoth();
 }
+async function reverseName(lat, lng) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=${lat}&lon=${lng}`, { signal: ctl.signal })).json();
+    const a = r.address || {}, n = r.name || a.road || a.neighbourhood || a.suburb || (r.display_name || '').split(',')[0];
+    if (n && dest && dest.lat === lat && dest.lng === lng && !nameDirty && !$('aname').value) { $('aname').value = n; dest.name = n; }
+  } catch {} finally { clearTimeout(to); }
+}
 function fitBoth() {
-  const h = document.getElementById('sheet').offsetHeight;
+  const h = view === 'new' ? $('npanel').offsetHeight : 130;
   const pts = me ? [me, dest] : [dest];
   if (pts.length === 1) return map.setView(dest, Math.max(map.getZoom(), 14));
-  map.fitBounds(pts, { paddingTopLeft: [40, 90], paddingBottomRight: [40, h + 30], maxZoom: 16 });
+  map.fitBounds(pts, { paddingTopLeft: [40, view === 'new' ? 140 : 90], paddingBottomRight: [40, h + 30], maxZoom: 16 });
 }
 function drawDest() {
   if (!dest) return;
@@ -77,7 +85,7 @@ function drawDest() {
     marker.on('dragend', () => { const l = marker.getLatLng(); setDest(l.lat, l.lng, null, true); });
   }
   circle ? circle.setLatLng(dest).setRadius(r) : (circle = L.circle(dest, { radius: r, color: '#ff7a1a', weight: 2, fillColor: '#ff7a1a', fillOpacity: .12 }).addTo(map));
-  circle.setRadius(r); $('go').disabled = false; updateDist();
+  circle.setRadius(r); updateDist();
 }
 $('radius').value = LS.get('radius', '500');
 function syncChips() { document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.r === $('radius').value)); }
@@ -93,9 +101,10 @@ function hav(a, b) {
 const fmt = m => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m';
 const fmtHtml = m => m >= 1000 ? (m / 1000).toFixed(1) + '<small>km</small>' : Math.round(m) + '<small>m</small>';
 function updateDist() {
-  if (!dest) return $('dist').innerHTML = '<small class="hint">Elige un destino</small>';
-  if (!me) return $('dist').innerHTML = '<small class="hint">Buscando GPS…</small>';
-  $('dist').innerHTML = fmtHtml(hav(me, dest));
+  if (!dest) { $('dist').innerHTML = '<small class="hint">—</small>'; $('ndist').textContent = ''; $('mdist').textContent = ''; return; }
+  if (!me) { $('dist').innerHTML = '<small class="hint">Buscando GPS…</small>'; $('ndist').textContent = 'Buscando tu ubicación…'; $('mdist').textContent = '…'; return; }
+  const d = hav(me, dest);
+  $('dist').innerHTML = fmtHtml(d); $('ndist').textContent = 'A ' + fmt(d) + ' de ti'; $('mdist').textContent = fmt(d);
   updateBlack();
 }
 
@@ -230,7 +239,7 @@ function startWatch() {
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   return true;
 }
-$('locate').onclick = () => { if (me) map.setView(me, Math.max(map.getZoom(), 16)); else { firstFix = true; startWatch(); } };
+document.querySelectorAll('.locbtn').forEach(b => b.onclick = () => { if (me) map.setView(me, Math.max(map.getZoom(), 16)); else { firstFix = true; startWatch(); } });
 
 // ---------- activar / detener ----------
 async function getWake() { try { wakeLock = await navigator.wakeLock?.request('screen'); if (wakeLock) log('pantalla mantenida encendida'); else log('wake lock no disponible'); } catch (e) { log('wake lock falló: ' + e.name); } }
@@ -239,7 +248,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && active) getWake();
 });
 
-$('go').onclick = async () => {
+async function startEngine() {
   if (!dest) return;
   unlockWebAudio();
   // desbloquear el reproductor de respaldo durante el toque del usuario (iOS lo exige)
@@ -247,8 +256,7 @@ $('go').onclick = async () => {
   log(`──── nueva alarma · v${VERSION} · ${$('mix').checked ? 'mezcla con música' : 'audio normal'} · ${$('route').checked ? 'con ruta OSRM' : 'sin ruta'} · ${mode === 'veh' ? 'vehículo' : 'caminando'} · radio ${$('radius').value} m ────`);
   active = true; ringing = false; inside = 0; fixes = []; lastGood = null; route = null; lastRouteTry = 0; speedEMA = 0;
   marker?.dragging.disable();
-  setCollapsed(true);
-  $('go').hidden = true; $('stop').hidden = false; $('dark').hidden = false;
+  setActiveUI(true);
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
   if ($('keep').checked) {
     try { if (navigator.audioSession) { navigator.audioSession.type = $('mix').checked ? 'ambient' : 'playback'; log('modo de audio: ' + navigator.audioSession.type); } } catch {}
@@ -264,25 +272,18 @@ $('go').onclick = async () => {
   if (NATIVE) SA.prepare().catch(e => log('prepare falló: ' + (e.message || e)));
   if (NATIVE) nativeWatch(true).catch(e => log('GPS nativo falló: ' + (e.message || e)));
   startWatch(); log('alarma activada, radio ' + $('radius').value + ' m');
-};
+}
 function stopAll() {
   active = false; ringing = false; stopRing();
-  marker?.dragging.enable();
   clearInterval(simTimer); simTimer = null;
   audio.pause(); wakeLock?.release?.().catch(() => {}); wakeLock = null;
-  $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true; $('dark').hidden = true; $('blackout').hidden = true;
-  setCollapsed(false);
+  $('alarm').hidden = true; $('blackout').hidden = true;
+  clearDest(); setActiveUI(false);
   $('status').textContent = 'Alarma detenida.'; log('detenida');
   if (NATIVE) nativeWatch(false).catch(() => {});
   if (pendingReload) location.reload();
 }
 $('stop').onclick = stopAll;
-$('clear').onclick = () => {
-  if (active) return;
-  dest = null; LS.set('dest', null);
-  if (marker) { map.removeLayer(marker); marker = null; } if (circle) { map.removeLayer(circle); circle = null; }
-  $('go').disabled = true; $('status').textContent = 'Toca el mapa para elegir'; updateDist();
-};
 setInterval(() => tickAge(), 1000);
 function tickAge() { $('age').textContent = lastFix ? 'Último GPS hace ' + Math.round((Date.now() - lastFix) / 1000) + ' s' : 'Sin señal GPS aún'; }
 
@@ -323,9 +324,8 @@ function playBeep() {
   try { navigator.mediaSession.playbackState = 'playing'; } catch {}
 }
 function stopRing() { if (NATIVE) SA.stop().catch(() => {}); clearInterval(vibTimer); clearInterval(ringTimer); clearTimeout(beepWatch); alarmAudio.pause(); stopWebBeep(); navigator.vibrate?.(0); }
-$('delay').onclick = () => {
-  if (!dest) return $('status').textContent = 'Primero elige un destino.';
-  if (!active) $('go').click();
+$('delay').onclick = async () => {
+  if (!(await useLastAlarm())) return;
   log('prueba: la alarma sonará en 15 s (bloquea el celular)');
   setTimeout(() => { if (active && !ringing) { log('prueba: disparando alarma'); ring('test'); } }, 15000);
 };
@@ -337,26 +337,13 @@ async function doSearch() {
   const q = $('q').value.trim(); if (!q) return; $('q').blur();
   try {
     const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
-    if (!r[0]) return $('status').textContent = 'No encontré ese lugar.';
-    const lat = +r[0].lat, lng = +r[0].lon; map.setView([lat, lng], 15); setDest(lat, lng, r[0].display_name.split(',')[0]);
-  } catch { $('status').textContent = 'Sin conexión para buscar. Toca el mapa.' }
+    if (!r[0]) return toast('No encontré ese lugar.');
+    const lat = +r[0].lat, lng = +r[0].lon; map.setView([lat, lng], 15); if (!dest) setDest(lat, lng, r[0].display_name.split(',')[0], true); else { dest = { lat, lng, name: null }; drawDest(); if (!nameDirty) $('aname').value = r[0].display_name.split(',')[0]; }
+  } catch { toast('Sin conexión para buscar. Toca el mapa.') }
 }
 $('search').onclick = doSearch;
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 $('diagbtn').onclick = () => { $('diagbox').hidden = !$('diagbox').hidden; };
-function renderFavs() {
-  const f = LS.get('favs', []); $('favs').innerHTML = '';
-  f.forEach((x, i) => {
-    const b = document.createElement('button'); b.textContent = '★ ' + x.name;
-    b.onclick = () => { map.setView([x.lat, x.lng], 15); setDest(x.lat, x.lng, x.name) };
-    b.oncontextmenu = e => { e.preventDefault(); if (confirm('¿Borrar ' + x.name + '?')) { f.splice(i, 1); LS.set('favs', f); renderFavs() } };
-    $('favs').appendChild(b);
-  });
-}
-$('fav').onclick = () => {
-  if (!dest) return; const n = prompt('Nombre del favorito (casa, trabajo…)', dest.name || ''); if (!n) return;
-  const f = LS.get('favs', []); f.push({ name: n, lat: dest.lat, lng: dest.lng }); LS.set('favs', f); renderFavs();
-};
 $('copy').onclick = async () => {
   const txt = LS.get('log', []).join('\n');
   try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copiado ✓'; }
@@ -366,9 +353,8 @@ $('copy').onclick = async () => {
 $('clr').onclick = () => { LS.set('log', []); $('log').textContent = ''; };
 
 // Simulador: recorre una línea recta hacia el destino sin moverte (prueba el sonido/vibración)
-$('sim').onclick = () => {
-  if (!dest) return $('status').textContent = 'Primero elige un destino.';
-  if (!active) $('go').click();
+$('sim').onclick = async () => {
+  if (!(await useLastAlarm())) return;
   const start = me || { lat: dest.lat + 0.02, lng: dest.lng + 0.02 }; let k = 0; clearInterval(simTimer);
   simTimer = setInterval(() => {
     k++; const f = Math.min(k / 20, 1);
@@ -378,34 +364,114 @@ $('sim').onclick = () => {
 };
 
 
-// ---------- panel desplegable (arrastra la barra o tócala) ----------
-const sheet = $('sheet'), more = $('more');
-let moreTimer;
-function setCollapsed(v, instant) {
-  clearTimeout(moreTimer);
-  sheet.classList.toggle('collapsed', v); LS.set('collapsed', v);
-  if (instant) more.style.maxHeight = v ? '0px' : 'none';
-  else if (v) { more.style.maxHeight = more.scrollHeight + 'px'; void more.offsetHeight; more.style.maxHeight = '0px'; }
-  else { more.style.maxHeight = more.scrollHeight + 'px'; moreTimer = setTimeout(() => more.style.maxHeight = 'none', 230); }
-}
-[$('grab'), document.querySelector('.head')].forEach(el => {
-  let y0 = null, moved = false;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('.ghost')) return; y0 = e.clientY; moved = false; el.setPointerCapture?.(e.pointerId); });
-  el.addEventListener('pointermove', e => {
-    if (y0 == null) return; const dy = e.clientY - y0;
-    if (dy > 12) { setCollapsed(true); moved = true; y0 = null; }
-    else if (dy < -12) { setCollapsed(false); moved = true; y0 = null; }
-  });
-  el.addEventListener('pointerup', () => { if (y0 != null && !moved && el.id === 'grab') setCollapsed(!sheet.classList.contains('collapsed')); y0 = null; });
-  el.addEventListener('pointercancel', () => y0 = null);
-});
-setCollapsed(LS.get('collapsed', false), true);
-function syncMode() { document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); }
-document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { mode = b.dataset.m; LS.set('mode', mode); syncMode(); });
+function syncMode() { document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); }
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => { mode = b.dataset.m; LS.set('mode', mode); syncMode(); });
 syncMode();
 $('route').checked = LS.get('route', true); $('route').onchange = () => LS.set('route', $('route').checked);
 $('mix').checked = LS.get('mix', false); $('mix').onchange = () => LS.set('mix', $('mix').checked);
-$('diagbtn').addEventListener('click', () => { if (!sheet.classList.contains('collapsed')) more.style.maxHeight = 'none'; });
+
+
+// ---------- pantallas, alarmas guardadas y tarjetas ----------
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let alarms = LS.get('alarms', null);
+if (!alarms) { alarms = LS.get('favs', []).map(f => ({ id: uid(), name: f.name, lat: f.lat, lng: f.lng, radius: 500, mode: 'veh', fav: true, ts: Date.now() })); LS.set('alarms', alarms); }
+let toastT;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
+function showView(v) {
+  view = v;
+  document.body.className = 'v-' + v + (active ? ' act' : '');
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'home') renderHome();
+  if (v === 'new') layoutNew();
+  if (v === 'map' || v === 'new') setTimeout(() => { map.invalidateSize(); if (v === 'map') { if (dest && active) fitBoth(); else if (me) map.setView(me, Math.max(map.getZoom(), 15)); } }, 60);
+}
+function layoutNew() { requestAnimationFrame(() => document.documentElement.style.setProperty('--locb', ($('npanel').hidden ? 120 : $('npanel').offsetHeight + 16) + 'px')); }
+function clearDest() {
+  dest = null;
+  if (marker) { map.removeLayer(marker); marker = null; } if (circle) { map.removeLayer(circle); circle = null; }
+  updateDist();
+}
+function setActiveUI(on) {
+  document.body.classList.toggle('act', on);
+  $('live').hidden = !on;
+  const n = (dest && dest.name) || 'Destino';
+  $('livename').textContent = n; $('mname').textContent = n;
+  if (marker) on ? marker.dragging.disable() : marker.dragging.enable();
+  renderHome();
+}
+function saveCurrent() {
+  const name = ($('aname').value.trim() || dest.name || 'Mi destino').slice(0, 40);
+  dest.name = name;
+  const radius = +$('radius').value;
+  let a = alarms.find(x => hav(x, dest) < 40);
+  if (a) Object.assign(a, { name, radius, mode, lat: dest.lat, lng: dest.lng, ts: Date.now() });
+  else { a = { id: uid(), name, lat: dest.lat, lng: dest.lng, radius, mode, fav: false, ts: Date.now() }; alarms.unshift(a); }
+  const keep = alarms.filter(x => x.fav).concat(alarms.filter(x => !x.fav).sort((p, q) => q.ts - p.ts).slice(0, 12));
+  alarms = alarms.filter(x => keep.includes(x)); LS.set('alarms', alarms);
+  return a;
+}
+async function startAlarm(a) {
+  if (active) { toast('Ya hay una alarma activa.'); return; }
+  nameDirty = false; $('radius').value = String(a.radius); syncChips();
+  mode = a.mode || mode; syncMode();
+  clearDest(); dest = { lat: a.lat, lng: a.lng, name: a.name }; drawDest();
+  a.ts = Date.now(); LS.set('alarms', alarms);
+  const p = startEngine(); showView('home'); await p;
+}
+async function useLastAlarm() {
+  if (active) return true;
+  const a = alarms.slice().sort((p, q) => q.ts - p.ts)[0];
+  if (!a) { toast('Crea una alarma primero (botón +).'); return false; }
+  await startAlarm(a); return true;
+}
+function openNew() {
+  if (active) return toast('Ya hay una alarma activa. Detenla para crear otra.');
+  clearDest(); nameDirty = false; $('aname').value = ''; $('q').value = '';
+  $('npanel').hidden = true; $('go').disabled = true; $('hint').hidden = false;
+  showView('new'); if (me) map.setView(me, 15);
+}
+const zoomFor = r => r <= 200 ? 16 : r <= 500 ? 15 : r <= 1000 ? 14 : r <= 2000 ? 13 : 12;
+function card(a) {
+  const el = document.createElement('section'); el.className = 'card alarm';
+  const prev = document.createElement('div'); prev.className = 'prev';
+  if (MAPTILER_KEY) {
+    const img = new Image(); img.alt = ''; img.loading = 'lazy'; img.onerror = () => img.remove();
+    img.src = `https://api.maptiler.com/maps/${MAP_STYLE}/static/${a.lng},${a.lat},${zoomFor(a.radius)}/640x300.png?key=${MAPTILER_KEY}`; prev.appendChild(img);
+  }
+  const pin = document.createElement('div'); pin.className = 'ppin'; prev.appendChild(pin);
+  const more = document.createElement('button'); more.className = 'more'; more.textContent = '•••'; more.setAttribute('aria-label', 'Más opciones'); more.onclick = () => openMenu(a); prev.appendChild(more);
+  const body = document.createElement('div'); body.className = 'abody';
+  const row = document.createElement('div'); row.className = 'arow';
+  const t = document.createElement('div'); t.className = 'title'; t.textContent = a.name;
+  const st = document.createElement('button'); st.className = 'star' + (a.fav ? ' on' : ''); st.setAttribute('aria-label', 'Favorita');
+  st.innerHTML = '<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>';
+  st.onclick = () => { a.fav = !a.fav; LS.set('alarms', alarms); renderHome(); };
+  row.append(t, st);
+  const sub = document.createElement('div'); sub.className = 'asub'; sub.textContent = '🔔 Avisa a ' + fmt(a.radius) + (me ? ' · a ' + fmt(hav(me, a)) + ' de ti' : '');
+  body.append(row, sub);
+  if (!active) { const go = document.createElement('button'); go.className = 'btn go'; go.textContent = '▶  Iniciar alarma'; go.onclick = () => startAlarm(a); body.appendChild(go); }
+  el.append(prev, body); return el;
+}
+function renderHome() {
+  const list = $('list'); list.innerHTML = '';
+  const sorted = alarms.slice().sort((p, q) => (q.fav ? 1 : 0) - (p.fav ? 1 : 0) || q.ts - p.ts);
+  sorted.forEach(a => list.appendChild(card(a)));
+  $('empty').hidden = sorted.length > 0 || active;
+}
+let menuId = null;
+function openMenu(a) { menuId = a.id; $('mtitle').textContent = a.name; $('menu').hidden = false; }
+function initUI() {
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showView(b.dataset.v));
+  $('plus').onclick = openNew;
+  $('ncancel').onclick = () => { clearDest(); showView('home'); };
+  $('hintx').onclick = () => { $('hint').hidden = true; layoutNew(); };
+  $('aname').oninput = () => { nameDirty = $('aname').value.trim().length > 0; };
+  $('go').onclick = () => { if (!dest || active) return; saveCurrent(); const p = startEngine(); showView('home'); return p; };
+  $('menu').onclick = e => { if (e.target === $('menu') || e.target.id === 'm-x') $('menu').hidden = true; };
+  $('m-ren').onclick = () => { const a = alarms.find(x => x.id === menuId); $('menu').hidden = true; if (!a) return; const n = prompt('Nombre de la alarma', a.name); if (n && n.trim()) { a.name = n.trim().slice(0, 40); LS.set('alarms', alarms); renderHome(); } };
+  $('m-del').onclick = () => { const a = alarms.find(x => x.id === menuId); $('menu').hidden = true; if (!a) return; if (confirm('¿Eliminar "' + a.name + '"?')) { alarms = alarms.filter(x => x !== a); LS.set('alarms', alarms); renderHome(); } };
+  showView('home');
+}
 
 let pendingReload = false;
 if ('serviceWorker' in navigator && !NATIVE) {
@@ -422,6 +488,6 @@ if ('serviceWorker' in navigator && !NATIVE) {
     reloaded = true; location.reload();
   });
 }
-renderFavs(); drawDest(); startWatch(); renderLog();
+initUI(); startWatch(); renderLog();
 $('ver').textContent = 'v' + VERSION + ' · ' + BUILT; log('versión ' + VERSION + ' (' + BUILT + ')');
-window.__test = { onFix, get ringing() { return ringing } };
+window.__test = { onFix, get ringing() { return ringing }, get alarms() { return alarms }, setView: v => showView(v) };
