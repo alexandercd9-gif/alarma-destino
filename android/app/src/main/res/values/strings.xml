@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Alarma de Destino</string>
+    <string name="title_activity_main">Alarma de Destino</string>
+    <string name="package_name">pe.alarmadestino.app</string>
+    <string name="custom_url_scheme">pe.alarmadestino.app</string>
+</resources>

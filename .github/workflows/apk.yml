@@ -1,0 +1,33 @@
+name: Compilar APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run prep
+      - run: npx cap sync android
+      - name: Compilar
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Renombrar
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk alarma-destino.apk
+      - name: Publicar descarga
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: APK más reciente
+          body: "Descarga **alarma-destino.apk** e instálala en tu Android (permite 'instalar apps de origen desconocido'). Se actualiza sola con cada cambio."
+          files: alarma-destino.apk
+          make_latest: true

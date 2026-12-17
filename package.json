@@ -1,0 +1,17 @@
+{
+  "name": "alarma-destino",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alarma de destino por GPS, gratis",
+  "scripts": {
+    "prep": "rm -rf www && mkdir -p www && cp -r index.html app.js style.css manifest.webmanifest icons vendor www/"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "^2.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0"
+  }
+}

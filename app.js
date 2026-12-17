@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 34, BUILT = '17/12 07:38';
+const VERSION = 35, BUILT = '17/12 07:47';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -199,7 +199,28 @@ function onFix(lat, lng, acc, src, ts, speed) {
     if (++inside >= 2) ring(); else log('dentro del radio, confirmando…');
   } else inside = 0;
 }
+// ---------- versión nativa (APK): GPS en segundo plano con servicio en primer plano ----------
+const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+let nativeId = null, nativeBg = false;
+const BG = NATIVE ? Capacitor.registerPlugin('BackgroundGeolocation') : null;
+async function nativeWatch(bg) {
+  if (nativeId != null && nativeBg === bg) return;
+  if (nativeId != null) { try { await BG.removeWatcher({ id: nativeId }); } catch {} nativeId = null; }
+  nativeBg = bg;
+  const opts = { requestPermissions: true, stale: false, distanceFilter: 0 };
+  if (bg) { opts.backgroundTitle = 'Alarma de destino activa'; opts.backgroundMessage = 'Vigilando tu ubicación para avisarte al llegar'; }
+  nativeId = await BG.addWatcher(opts, (l, err) => {
+    if (err) {
+      log('error GPS: ' + (err.message || err.code));
+      if (err.code === 'NOT_AUTHORIZED') { $('status').textContent = 'Permite la ubicación (todo el tiempo) para esta app'; if (confirm('Esta app necesita tu ubicación. ¿Abrir ajustes?')) BG.openSettings(); }
+      return;
+    }
+    onFix(l.latitude, l.longitude, l.accuracy, 'gps', l.time || Date.now(), l.speed);
+  });
+  log('GPS nativo ' + (bg ? 'en segundo plano' : 'en primer plano'));
+}
 function startWatch() {
+  if (NATIVE) { nativeWatch(active).catch(e => log('GPS nativo falló: ' + (e.message || e))); return true; }
   if (watchId != null) return true;
   if (!navigator.geolocation) { $('status').textContent = 'Este navegador no tiene GPS.'; return false }
   watchId = navigator.geolocation.watchPosition(
@@ -238,7 +259,8 @@ $('go').onclick = async () => {
     }
   }
   getWake();
-  if (Notification?.permission === 'default') Notification.requestPermission();
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
+  if (NATIVE) nativeWatch(true).catch(e => log('GPS nativo falló: ' + (e.message || e)));
   startWatch(); log('alarma activada, radio ' + $('radius').value + ' m');
 };
 function stopAll() {
@@ -249,6 +271,7 @@ function stopAll() {
   $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true; $('dark').hidden = true; $('blackout').hidden = true;
   setCollapsed(false);
   $('status').textContent = 'Alarma detenida.'; log('detenida');
+  if (NATIVE) nativeWatch(false).catch(() => {});
   if (pendingReload) location.reload();
 }
 $('stop').onclick = stopAll;
@@ -382,7 +405,7 @@ $('mix').checked = LS.get('mix', false); $('mix').onchange = () => LS.set('mix',
 $('diagbtn').addEventListener('click', () => { if (!sheet.classList.contains('collapsed')) more.style.maxHeight = 'none'; });
 
 let pendingReload = false;
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !NATIVE) {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
     const check = () => reg.update().catch(() => {});
