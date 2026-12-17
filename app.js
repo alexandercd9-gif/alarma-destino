@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 35, BUILT = '17/12 07:47';
+const VERSION = 36, BUILT = '17/12 08:00';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -203,6 +203,7 @@ function onFix(lat, lng, acc, src, ts, speed) {
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 let nativeId = null, nativeBg = false;
 const BG = NATIVE ? Capacitor.registerPlugin('BackgroundGeolocation') : null;
+const SA = NATIVE ? Capacitor.registerPlugin('SystemAlarm') : null; // alarma del sistema (pantalla completa + sonido en bucle)
 async function nativeWatch(bg) {
   if (nativeId != null && nativeBg === bg) return;
   if (nativeId != null) { try { await BG.removeWatcher({ id: nativeId }); } catch {} nativeId = null; }
@@ -260,6 +261,7 @@ $('go').onclick = async () => {
   }
   getWake();
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
+  if (NATIVE) SA.prepare().catch(e => log('prepare falló: ' + (e.message || e)));
   if (NATIVE) nativeWatch(true).catch(e => log('GPS nativo falló: ' + (e.message || e)));
   startWatch(); log('alarma activada, radio ' + $('radius').value + ' m');
 };
@@ -289,6 +291,7 @@ let ringSource = 'gps';
 function ring(source = 'gps') {
   ringSource = source;
   ringing = true; log('¡ALARMA!'); $('alarm').hidden = false; $('blackout').hidden = true;
+  if (NATIVE) SA.ring({ title: '¡Estás llegando!', body: 'Destino a menos de ' + fmt(+$('radius').value) }).then(() => log('alarma del sistema lanzada')).catch(e => log('alarma del sistema falló: ' + (e.message || e)));
   playBeep();
   ringTimer = setInterval(() => { if (ringing && audio.paused) playBeep(); }, 1500);
   const vib = () => navigator.vibrate?.([600, 300, 600, 300, 600]);
@@ -319,7 +322,7 @@ function playBeep() {
   alarmAudio.play().then(() => log('sonando (reproductor 2)'), e => log('reproductor 2 falló: ' + e.name)); // vía 3
   try { navigator.mediaSession.playbackState = 'playing'; } catch {}
 }
-function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); clearTimeout(beepWatch); alarmAudio.pause(); stopWebBeep(); navigator.vibrate?.(0); }
+function stopRing() { if (NATIVE) SA.stop().catch(() => {}); clearInterval(vibTimer); clearInterval(ringTimer); clearTimeout(beepWatch); alarmAudio.pause(); stopWebBeep(); navigator.vibrate?.(0); }
 $('delay').onclick = () => {
   if (!dest) return $('status').textContent = 'Primero elige un destino.';
   if (!active) $('go').click();
