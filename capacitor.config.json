@@ -1,5 +1,9 @@
 {
   "appId": "pe.alarmadestino.app",
   "appName": "Alarma de Destino",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://alexandercd9-gif.github.io/alarma-destino/",
+    "allowNavigation": ["alexandercd9-gif.github.io"]
+  }
 }
