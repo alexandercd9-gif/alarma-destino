@@ -91,12 +91,16 @@ function updateDist() {
 // ---------- GPS ----------
 let firstFix = true;
 let inside = 0, fixes = [], lastGood = null, lastPoll = 0, lastEstLog = 0;
-function recordFix(d) {
+function recordFix(d, speed) {
   const now = Date.now(); fixes.push({ t: now, d }); fixes = fixes.filter(f => now - f.t < 60000);
   const f0 = fixes[0], dt = (now - f0.t) / 1000;
   let v = lastGood ? lastGood.v : 0;
-  if (dt >= 8) v = Math.max(0, (f0.d - d) / dt);
+  if (dt >= 4) v = Math.max(0, (f0.d - d) / dt);          // velocidad de acercamiento medida
+  else if (!v && speed > 0.5) v = speed;                    // provisional: velocidad del GPS
   lastGood = { t: now, d, v };
+  if (active && !ringing && !simTimer) {
+    $('status').textContent = v > 0.5 ? 'Listo ✓ ya puedes bloquear el celular' : 'Midiendo tu velocidad… sigue avanzando con la pantalla encendida';
+  }
 }
 // Sin GPS (iPhone bloqueado): estima la llegada con la velocidad de acercamiento y reintenta pedir el GPS
 setInterval(() => {
@@ -108,7 +112,7 @@ setInterval(() => {
   if (!active || ringing || !lastGood || !dest) return;
   if ((now - lastFix) / 1000 > 10 && now - lastPoll > 6000) {
     lastPoll = now;
-    navigator.geolocation.getCurrentPosition(p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'poll', p.timestamp), () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
+    navigator.geolocation.getCurrentPosition(p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'poll', p.timestamp, p.coords.speed), () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
   }
   const el = (now - lastGood.t) / 1000;
   if (el > 15 && lastGood.v > 0.5) {
@@ -117,7 +121,7 @@ setInterval(() => {
     if (est <= +$('radius').value) { log('¡ALARMA estimada! (sin GPS)'); ring(); }
   }
 }, 2000);
-function onFix(lat, lng, acc, src, ts) {
+function onFix(lat, lng, acc, src, ts, speed) {
   if ((src === 'gps' || src === 'poll') && simTimer) return;
   me = { lat, lng }; lastFix = Date.now();
   meMarker ? meMarker.setLatLng(me) : (meMarker = L.marker(me, { icon: meIcon, interactive: false }).addTo(map));
@@ -126,7 +130,7 @@ function onFix(lat, lng, acc, src, ts) {
   if (!dest) return;
   const d = hav(me, dest);
   const age = ts ? Math.round((Date.now() - ts) / 1000) : 0;
-  if (age <= 20 && (acc || 0) <= 150) recordFix(d);
+  if (age <= 20 && (acc || 0) <= 150) recordFix(d, speed);
   if (active) log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m edad ${age}s`);
   if (!active || ringing) return;
   if (d <= +$('radius').value) {
@@ -138,7 +142,7 @@ function startWatch() {
   if (watchId != null) return true;
   if (!navigator.geolocation) { $('status').textContent = 'Este navegador no tiene GPS.'; return false }
   watchId = navigator.geolocation.watchPosition(
-    p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'gps', p.timestamp),
+    p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'gps', p.timestamp, p.coords.speed),
     e => { log('error GPS: ' + e.message); $('status').textContent = e.code === 1 ? 'Permite la ubicación para este sitio (Ajustes → Safari → Ubicación)' : 'No pude obtener el GPS: ' + e.message; },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   return true;
