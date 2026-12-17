@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 29, BUILT = '16/12 21:01';
+const VERSION = 30, BUILT = '17/12 07:12';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -100,6 +100,13 @@ function updateDist() {
 
 // ---------- GPS ----------
 let firstFix = true;
+function cancelFalseAlarm(d) {
+  log(`falsa alarma: el GPS real dice ${Math.round(d)} m · sigo vigilando`);
+  ringing = false; inside = 0; stopRing(); $('alarm').hidden = true;
+  audio.src = silent; audio.loop = true; audio.play().catch(() => {});
+  lastGood = { t: Date.now(), d, v: lastGood ? lastGood.v : 0 }; fixes = [];
+  $('status').textContent = `Falsa alarma: sigues a ${fmt(d)} · seguimos vigilando`;
+}
 let inside = 0, fixes = [], lastGood = null, lastPoll = 0, lastEstLog = 0;
 function recordFix(d, speed) {
   const now = Date.now(); fixes.push({ t: now, d }); fixes = fixes.filter(f => now - f.t < 60000);
@@ -134,9 +141,9 @@ setInterval(() => {
   }
   const el = (now - lastGood.t) / 1000;
   if (el > 15 && lastGood.v > 0.5) {
-    const est = lastGood.d - 1.2 * lastGood.v * el; // 1.2 = suponer algo más de velocidad: avisa antes, no después
+    const est = lastGood.d - 1.1 * lastGood.v * el; // 1.1 = suponer algo más de velocidad: avisa un poco antes, no después
     if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m (v ${lastGood.v.toFixed(1)} m/s) · audio ${audio.paused ? 'PAUSADO' : 'activo'}`); }
-    if (est <= +$('radius').value) { log('¡ALARMA estimada! (sin GPS)'); ring(); }
+    if (est <= +$('radius').value) { log('¡ALARMA estimada! (sin GPS)'); ring('est'); }
   }
 }, 2000);
 function onFix(lat, lng, acc, src, ts, speed) {
@@ -150,6 +157,7 @@ function onFix(lat, lng, acc, src, ts, speed) {
   const age = ts ? Math.round((Date.now() - ts) / 1000) : 0;
   if (age <= 20 && (acc || 0) <= 150) recordFix(d, speed);
   if (active) log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m edad ${age}s`);
+  if (active && ringing && ringSource === 'est' && src !== 'sim' && age <= 20 && (acc || 0) <= 100 && d > +$('radius').value * 1.5) { cancelFalseAlarm(d); return; }
   if (!active || ringing) return;
   if (d <= +$('radius').value) {
     if (age > 20 || (acc || 0) > 150) { log('ignorada (lectura ' + (age > 20 ? 'antigua' : 'imprecisa') + ')'); inside = 0; return; }
@@ -218,7 +226,9 @@ setInterval(() => tickAge(), 1000);
 function tickAge() { $('age').textContent = lastFix ? 'Último GPS hace ' + Math.round((Date.now() - lastFix) / 1000) + ' s' : 'Sin señal GPS aún'; }
 
 // ---------- sonar ----------
-function ring() {
+let ringSource = 'gps';
+function ring(source = 'gps') {
+  ringSource = source;
   ringing = true; log('¡ALARMA!'); $('alarm').hidden = false;
   playBeep();
   ringTimer = setInterval(() => { if (ringing && audio.paused) playBeep(); }, 1500);
@@ -245,7 +255,7 @@ $('delay').onclick = () => {
   if (!dest) return $('status').textContent = 'Primero elige un destino.';
   if (!active) $('go').click();
   log('prueba: la alarma sonará en 15 s (bloquea el celular)');
-  setTimeout(() => { if (active && !ringing) { log('prueba: disparando alarma'); ring(); } }, 15000);
+  setTimeout(() => { if (active && !ringing) { log('prueba: disparando alarma'); ring('test'); } }, 15000);
 };
 $('test').onclick = () => { playBeep(); setTimeout(() => { if (ringing) return; if (active) { audio.src = silent; audio.play().catch(() => {}); } else audio.pause(); }, 2500); };
 $('off').onclick = stopAll;
