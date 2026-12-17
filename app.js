@@ -19,7 +19,7 @@ const beep = wav(R, Int16Array.from({ length: R }, (_, i) => i < R * 0.5 ? Math.
 const audio = new Audio(); audio.loop = true; audio.setAttribute('playsinline', '');
 
 // ---------- estado ----------
-let map, dest = LS.get('dest', null), marker, circle, me, watchId = null, active = false, ringing = false,
+let map, dest = null, marker, circle, me, watchId = null, active = false, ringing = false,
   wakeLock = null, vibTimer = null, lastFix = 0, simTimer = null;
 
 function renderLog() { $('log').textContent = LS.get('log', []).slice(-120).reverse().join('\n'); $('log').scrollTop = 0; }
