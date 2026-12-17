@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 24, BUILT = '16/12 20:30';
+const VERSION = 25, BUILT = '16/12 20:37';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -27,6 +27,7 @@ function renderLog() { $('log').textContent = LS.get('log', []).slice(-120).reve
 function log(m) {
   const l = LS.get('log', []); l.push(new Date().toLocaleTimeString() + ' ' + m); while (l.length > 300) l.shift();
   LS.set('log', l); renderLog();
+  try { sessionStorage.setItem('lastlog', String(Date.now())); } catch {}
 }
 
 // ---------- mapa ----------
@@ -103,6 +104,14 @@ function recordFix(d, speed) {
     $('status').textContent = v > 0.5 ? 'Listo ✓ ya puedes bloquear el celular' : 'Midiendo tu velocidad… sigue avanzando con la pantalla encendida';
   }
 }
+let lastBeat = 0;
+setInterval(() => {
+  if (!active || ringing) return;
+  const now = Date.now(); if (now - lastBeat < 30000) return; lastBeat = now;
+  log(`latido · audio ${audio.paused ? 'PAUSADO' : 'activo'} · GPS hace ${lastFix ? Math.round((now - lastFix) / 1000) : '—'} s · ${dest && me ? Math.round(hav(me, dest)) + ' m' : ''}`);
+}, 5000);
+addEventListener('pagehide', () => log('pagehide (la página se descarga)'));
+addEventListener('pageshow', e => log('pageshow' + (e.persisted ? ' (restaurada)' : '')));
 // Sin GPS (iPhone bloqueado): estima la llegada con la velocidad de acercamiento y reintenta pedir el GPS
 setInterval(() => {
   const now = Date.now();
@@ -166,7 +175,8 @@ $('go').onclick = async () => {
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
   if ($('keep').checked) {
     try { navigator.audioSession && (navigator.audioSession.type = 'playback'); } catch {}
-    audio.src = silent; try { await audio.play(); log('audio silencioso activo') } catch (e) { log('audio bloqueado: ' + e.message) }
+    audio.src = silent;
+    try { await Promise.race([audio.play(), new Promise((_, rj) => setTimeout(() => rj(new Error('sin respuesta en 2 s')), 2000))]); log('audio silencioso activo') } catch (e) { log('audio silencioso: ' + e.message) }
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: 'Alarma de destino activa', artist: 'Vigilando tu ubicación' });
       navigator.mediaSession.setActionHandler('stop', stopAll);
