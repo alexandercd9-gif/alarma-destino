@@ -180,6 +180,12 @@ function playBeep() {
   audio.play().then(() => log('sonando'), e => log('no pude sonar: ' + e.name + ' ' + e.message));
 }
 function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); navigator.vibrate?.(0); }
+$('delay').onclick = () => {
+  if (!dest) return $('status').textContent = 'Primero elige un destino.';
+  if (!active) $('go').click();
+  log('prueba: la alarma sonará en 15 s (bloquea el celular)');
+  setTimeout(() => { if (active && !ringing) { log('prueba: disparando alarma'); ring(); } }, 15000);
+};
 $('test').onclick = () => { playBeep(); setTimeout(() => { if (ringing) return; if (active) { audio.src = silent; audio.play().catch(() => {}); } else audio.pause(); }, 2500); };
 $('off').onclick = stopAll;
 
