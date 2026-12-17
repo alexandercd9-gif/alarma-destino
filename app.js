@@ -150,6 +150,7 @@ function stopAll() {
   $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true;
   setCollapsed(false);
   $('status').textContent = 'Alarma detenida.'; log('detenida');
+  if (pendingReload) location.reload();
 }
 $('stop').onclick = stopAll;
 $('clear').onclick = () => {
@@ -236,6 +237,20 @@ function setCollapsed(v, instant) {
 setCollapsed(LS.get('collapsed', false), true);
 $('diagbtn').addEventListener('click', () => { if (!sheet.classList.contains('collapsed')) more.style.maxHeight = 'none'; });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+let pendingReload = false;
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 60000);
+  }).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    if (active) { pendingReload = true; return; }
+    reloaded = true; location.reload();
+  });
+}
 renderFavs(); drawDest(); startWatch(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');
 window.__test = { onFix, get ringing() { return ringing } };
