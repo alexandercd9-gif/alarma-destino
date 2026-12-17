@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 26, BUILT = '16/12 20:44';
+const VERSION = 27, BUILT = '16/12 20:50';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -18,6 +18,13 @@ const R = 22050;
 const silent = wav(R, Int16Array.from({ length: R * 2 }, (_, i) => (i % 2 ? 1 : -1))); // ruido inaudible
 const beep = wav(R, Int16Array.from({ length: R }, (_, i) => i < R * 0.5 ? Math.sign(Math.sin(2 * Math.PI * 880 * i / R)) * 26000 : 0));
 const audio = new Audio(); audio.loop = true; audio.setAttribute('playsinline', '');
+// Si otra app (música, llamada) o el sistema pausa nuestro audio, intentar recuperarlo al instante
+audio.addEventListener('pause', () => {
+  if (!active || ringing || audio.ended) return;
+  log('audio pausado por el sistema · reintentando');
+  audio.play().then(() => log('audio reanudado'), e => log('no pude reanudar: ' + e.name));
+});
+if ('mediaSession' in navigator) { try { navigator.mediaSession.setActionHandler('play', () => audio.play()); } catch {} }
 
 // ---------- estado ----------
 let map, dest = null, marker, circle, me, watchId = null, active = false, ringing = false,
