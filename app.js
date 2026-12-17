@@ -132,6 +132,7 @@ $('go').onclick = async () => {
   $('go').hidden = true; $('stop').hidden = false;
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
   if ($('keep').checked) {
+    try { navigator.audioSession && (navigator.audioSession.type = 'playback'); } catch {}
     audio.src = silent; try { await audio.play(); log('audio silencioso activo') } catch (e) { log('audio bloqueado: ' + e.message) }
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({ title: 'Alarma de destino activa', artist: 'Vigilando tu ubicación' });
@@ -165,12 +166,21 @@ function tickAge() { $('age').textContent = lastFix ? 'Último GPS hace ' + Math
 // ---------- sonar ----------
 function ring() {
   ringing = true; log('¡ALARMA!'); $('alarm').hidden = false;
-  audio.src = beep; audio.volume = 1; audio.play().catch(e => log('no pude sonar: ' + e.message));
+  playBeep();
+  ringTimer = setInterval(() => { if (ringing && audio.paused) playBeep(); }, 1500);
   const vib = () => navigator.vibrate?.([600, 300, 600, 300, 600]);
   vib(); vibTimer = setInterval(vib, 3000);
   try { new Notification('¡Estás llegando!', { body: 'Destino a menos de ' + fmt(+$('radius').value), requireInteraction: true, vibrate: [500, 200, 500] }) } catch {}
 }
-function stopRing() { clearInterval(vibTimer); navigator.vibrate?.(0); }
+let ringTimer;
+function playBeep() {
+  try { navigator.audioSession && (navigator.audioSession.type = 'playback'); } catch {}
+  audio.loop = true; audio.muted = false;
+  if (!audio.src.endsWith(beep.split('/').pop())) audio.src = beep;
+  audio.play().then(() => log('sonando'), e => log('no pude sonar: ' + e.name + ' ' + e.message));
+}
+function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); navigator.vibrate?.(0); }
+$('test').onclick = () => { playBeep(); setTimeout(() => { if (!ringing) { audio.pause(); } }, 2500); };
 $('off').onclick = stopAll;
 
 // ---------- extras ----------
