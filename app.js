@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 44, BUILT = '17/12 16:02';
+const VERSION = 45, BUILT = '17/12 16:32';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -146,6 +146,10 @@ function cancelFalseAlarm(d) {
 }
 let mode = LS.get('mode', 'veh');
 const floorV = () => mode === 'veh' ? 5 : 1.2;   // velocidad mínima que se supone según el transporte (m/s)
+// Si la ruta es mucho más larga que la línea recta (calles de sentido único, retornos lejanos…),
+// no es fiable para una alarma: mejor avisar antes que no avisar.
+const routeSuspicious = r => r.dist > 1.6 * r.line + 150;
+const routeBase = r => routeSuspicious(r) ? 1.3 * r.line : r.dist;
 let route = null, routeBusy = false, lastRouteTry = 0, speedEMA = 0;
 async function fetchRoute() {
   if (!$('route').checked || routeBusy || !me || !dest) return;
@@ -155,8 +159,10 @@ async function fetchRoute() {
     const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${dest.lng},${dest.lat}?overview=false`, { signal: ctl.signal });
     const jr = await r.json(), rt = jr.routes && jr.routes[0];
     if (!rt) throw new Error(jr.code || 'sin ruta');
-    route = { fixT: now, dist: rt.distance, dur: rt.duration };
+    const line = hav(from, dest);
+    route = { fixT: now, dist: rt.distance, dur: rt.duration, line };
     log(`ruta OSRM: ${fmt(rt.distance)} por calles · ${Math.max(1, Math.round(rt.duration / 60))} min`);
+    if (routeSuspicious(route)) log(`ruta sospechosa: ${fmt(rt.distance)} por calles vs ${fmt(line)} en línea recta · la descarto y uso la línea recta ×1.3 (${fmt(1.3 * line)})`);
   } catch (e) { log('ruta no disponible: ' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message) + ' · uso línea recta'); }
   finally { clearTimeout(to); routeBusy = false; }
 }
@@ -197,7 +203,7 @@ setInterval(() => {
     let est = null, how = 'línea recta', vUse = lastGood.v, limit = +$('radius').value;
     if (route && now - route.fixT < 900000) {              // distancia real por calles (OSRM)
       vUse = Math.max(speedEMA > 0.5 ? speedEMA : lastGood.v, floorV());
-      est = route.dist - 1.1 * vUse * ((now - route.fixT) / 1000); how = 'ruta'; limit = limit * 1.25; // la ruta es más larga que la línea recta
+      est = routeBase(route) - 1.1 * vUse * ((now - route.fixT) / 1000); how = routeSuspicious(route) ? 'línea recta (ruta dudosa)' : 'ruta'; limit = limit * 1.25; // la ruta es más larga que la línea recta
     }
     if (est === null) { vUse = Math.max(lastGood.v, floorV()); est = lastGood.d - 1.1 * vUse * el; } // respaldo: línea recta
     if (est !== null) {
