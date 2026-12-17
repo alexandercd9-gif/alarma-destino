@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 41, BUILT = '17/12 15:28';
+const VERSION = 42, BUILT = '17/12 15:33';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -12,7 +12,13 @@ function fixViewport() {
   document.documentElement.style.setProperty('--tbb', gap > 20 ? '4px' : '20px');
   return gap;
 }
-fixViewport(); addEventListener('resize', fixViewport); addEventListener('orientationchange', () => setTimeout(fixViewport, 300));
+function showVpInfo() {
+  const el = document.getElementById('vpinfo'); if (!el) return;
+  const std = navigator.standalone || (matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const mode = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? 'App Android' : std ? 'App instalada ✓' : 'Abierta en el navegador (no instalada)';
+  el.textContent = `${mode} · ventana ${innerWidth}×${innerHeight} · pantalla ${screen.width}×${screen.height}`;
+}
+fixViewport(); addEventListener('resize', () => { fixViewport(); showVpInfo(); }); addEventListener('orientationchange', () => setTimeout(fixViewport, 300));
 
 // ---------- audio (silencio para mantener viva la página + alarma) ----------
 function wav(rate, samples) {
@@ -513,7 +519,7 @@ if ('serviceWorker' in navigator && !NATIVE) {
     reloaded = true; location.reload();
   });
 }
-initUI(); startWatch(); renderLog();
+initUI(); startWatch(); renderLog(); showVpInfo();
 $('ver').textContent = 'v' + VERSION + ' · ' + BUILT; log('versión ' + VERSION + ' (' + BUILT + ')');
 log(`pantalla: ventana ${innerWidth}x${innerHeight} · pantalla ${screen.width}x${screen.height} · instalada ${!!navigator.standalone} · ajuste ${fixViewport()} px`);
 window.__test = { onFix, get ringing() { return ringing }, get alarms() { return alarms }, setView: v => showView(v) };
