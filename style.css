@@ -75,3 +75,8 @@ pre{max-height:130px;overflow:auto;background:rgba(0,0,0,.35);padding:8px;border
 .osm .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55)}
 #dist .hint{font-size:20px;font-weight:600;margin:0}
 .acts{display:flex;gap:8px;flex:none}
+html,body,#map,#sheet,#top{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#q{-webkit-user-select:text;user-select:text}
+.leaflet-container,.leaflet-container *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.leaflet-container svg,.leaflet-container img{-webkit-user-drag:none;outline:none}
+.leaflet-interactive:focus{outline:none}
