@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 43, BUILT = '17/12 15:35';
+const VERSION = 44, BUILT = '17/12 16:02';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -19,6 +19,8 @@ function showVpInfo() {
   const mode = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? 'App Android' : std ? 'App instalada ✓' : 'Abierta en el navegador (no instalada)';
   el.textContent = `${mode} · ventana ${innerWidth}×${innerHeight} · pantalla ${screen.width}×${screen.height}`;
 }
+// reacomodar al abrir (igual que la PWA de AVIERIX): suelta el teclado y vuelve al origen
+[0, 150, 400, 900].forEach(ms => setTimeout(() => { const a = document.activeElement; if (a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && ms) return; window.scrollTo(0, 0); }, ms));
 fixViewport(); addEventListener('resize', () => { fixViewport(); showVpInfo(); }); addEventListener('orientationchange', () => setTimeout(fixViewport, 300));
 
 // ---------- audio (silencio para mantener viva la página + alarma) ----------
