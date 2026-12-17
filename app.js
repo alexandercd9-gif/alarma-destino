@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 33, BUILT = '17/12 07:34';
+const VERSION = 34, BUILT = '17/12 07:38';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -96,7 +96,15 @@ function updateDist() {
   if (!dest) return $('dist').innerHTML = '<small class="hint">Elige un destino</small>';
   if (!me) return $('dist').innerHTML = '<small class="hint">Buscando GPS…</small>';
   $('dist').innerHTML = fmtHtml(hav(me, dest));
+  updateBlack();
 }
+
+// ---------- pantalla negra (reposo con GPS activo) ----------
+function updateBlack() { if (!$('blackout').hidden) $('bdist').textContent = dest && me ? fmt(hav(me, dest)) : '…'; }
+$('dark').onclick = () => { $('blackout').hidden = false; getWake(); updateBlack(); log('pantalla negra activada'); };
+let lastTap = 0;
+$('blackout').addEventListener('pointerup', () => { const n = Date.now(); if (n - lastTap < 450) { $('blackout').hidden = true; log('pantalla negra desactivada'); } lastTap = n; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && active) getWake(); });
 
 // ---------- GPS ----------
 let firstFix = true;
@@ -203,7 +211,7 @@ function startWatch() {
 $('locate').onclick = () => { if (me) map.setView(me, Math.max(map.getZoom(), 16)); else { firstFix = true; startWatch(); } };
 
 // ---------- activar / detener ----------
-async function getWake() { try { wakeLock = await navigator.wakeLock?.request('screen') } catch {} }
+async function getWake() { try { wakeLock = await navigator.wakeLock?.request('screen'); if (wakeLock) log('pantalla mantenida encendida'); else log('wake lock no disponible'); } catch (e) { log('wake lock falló: ' + e.name); } }
 document.addEventListener('visibilitychange', () => {
   log((document.hidden ? 'pantalla oculta/apagada' : 'pantalla visible') + ' · audio ' + (audio.paused ? 'PAUSADO' : 'activo') + (lastGood ? ` · v ${lastGood.v.toFixed(1)} m/s` : ' · sin velocidad'));
   if (!document.hidden && active) getWake();
@@ -218,7 +226,7 @@ $('go').onclick = async () => {
   active = true; ringing = false; inside = 0; fixes = []; lastGood = null; route = null; lastRouteTry = 0; speedEMA = 0;
   marker?.dragging.disable();
   setCollapsed(true);
-  $('go').hidden = true; $('stop').hidden = false;
+  $('go').hidden = true; $('stop').hidden = false; $('dark').hidden = false;
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
   if ($('keep').checked) {
     try { if (navigator.audioSession) { navigator.audioSession.type = $('mix').checked ? 'ambient' : 'playback'; log('modo de audio: ' + navigator.audioSession.type); } } catch {}
@@ -238,7 +246,7 @@ function stopAll() {
   marker?.dragging.enable();
   clearInterval(simTimer); simTimer = null;
   audio.pause(); wakeLock?.release?.().catch(() => {}); wakeLock = null;
-  $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true;
+  $('go').hidden = false; $('stop').hidden = true; $('alarm').hidden = true; $('dark').hidden = true; $('blackout').hidden = true;
   setCollapsed(false);
   $('status').textContent = 'Alarma detenida.'; log('detenida');
   if (pendingReload) location.reload();
@@ -257,7 +265,7 @@ function tickAge() { $('age').textContent = lastFix ? 'Último GPS hace ' + Math
 let ringSource = 'gps';
 function ring(source = 'gps') {
   ringSource = source;
-  ringing = true; log('¡ALARMA!'); $('alarm').hidden = false;
+  ringing = true; log('¡ALARMA!'); $('alarm').hidden = false; $('blackout').hidden = true;
   playBeep();
   ringTimer = setInterval(() => { if (ringing && audio.paused) playBeep(); }, 1500);
   const vib = () => navigator.vibrate?.([600, 300, 600, 300, 600]);
