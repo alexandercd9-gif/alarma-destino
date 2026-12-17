@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 32, BUILT = '17/12 07:29';
+const VERSION = 33, BUILT = '17/12 07:34';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -107,6 +107,8 @@ function cancelFalseAlarm(d) {
   lastGood = { t: Date.now(), d, v: lastGood ? lastGood.v : 0 }; fixes = [];
   $('status').textContent = `Falsa alarma: sigues a ${fmt(d)} · seguimos vigilando`;
 }
+let mode = LS.get('mode', 'veh');
+const floorV = () => mode === 'veh' ? 5 : 1.2;   // velocidad mínima que se supone según el transporte (m/s)
 let route = null, routeBusy = false, lastRouteTry = 0, speedEMA = 0;
 async function fetchRoute() {
   if (!$('route').checked || routeBusy || !me || !dest) return;
@@ -130,7 +132,7 @@ function recordFix(d, speed) {
   else if (!v && speed > 0.5) v = speed;                    // provisional: velocidad del GPS
   lastGood = { t: now, d, v };
   if (active && !ringing && !simTimer) {
-    $('status').textContent = v > 0.5 ? 'Listo ✓ ya puedes bloquear el celular' : 'Midiendo tu velocidad… sigue avanzando con la pantalla encendida';
+    $('status').textContent = 'Listo ✓ ya puedes bloquear el celular · ' + (mode === 'veh' ? 'vehículo' : 'caminando');
   }
 }
 let lastBeat = 0;
@@ -157,10 +159,10 @@ setInterval(() => {
   if (el > 15) {
     let est = null, how = 'línea recta', vUse = lastGood.v, limit = +$('radius').value;
     if (route && now - route.fixT < 900000) {              // distancia real por calles (OSRM)
-      vUse = speedEMA > 0.5 ? speedEMA : lastGood.v;
-      if (vUse > 0.5) { est = route.dist - 1.1 * vUse * ((now - route.fixT) / 1000); how = 'ruta'; limit = limit * 1.25; } // la ruta es más larga que la línea recta
+      vUse = Math.max(speedEMA > 0.5 ? speedEMA : lastGood.v, floorV());
+      est = route.dist - 1.1 * vUse * ((now - route.fixT) / 1000); how = 'ruta'; limit = limit * 1.25; // la ruta es más larga que la línea recta
     }
-    if (est === null && lastGood.v > 0.5) { est = lastGood.d - 1.1 * lastGood.v * el; vUse = lastGood.v; } // respaldo: línea recta
+    if (est === null) { vUse = Math.max(lastGood.v, floorV()); est = lastGood.d - 1.1 * vUse * el; } // respaldo: línea recta
     if (est !== null) {
       if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m por ${how} (v ${vUse.toFixed(1)} m/s) · audio ${audio.paused ? 'PAUSADO' : 'activo'}`); }
       if (est <= limit) { log(`¡ALARMA estimada! (sin GPS, por ${how})`); ring('est'); }
@@ -212,7 +214,7 @@ $('go').onclick = async () => {
   unlockWebAudio();
   // desbloquear el reproductor de respaldo durante el toque del usuario (iOS lo exige)
   try { alarmAudio.muted = true; alarmAudio.play().then(() => { alarmAudio.pause(); alarmAudio.currentTime = 0; alarmAudio.muted = false; }).catch(() => { alarmAudio.muted = false; }); } catch {}
-  log(`──── nueva alarma · v${VERSION} · ${$('mix').checked ? 'mezcla con música' : 'audio normal'} · ${$('route').checked ? 'con ruta OSRM' : 'sin ruta'} · radio ${$('radius').value} m ────`);
+  log(`──── nueva alarma · v${VERSION} · ${$('mix').checked ? 'mezcla con música' : 'audio normal'} · ${$('route').checked ? 'con ruta OSRM' : 'sin ruta'} · ${mode === 'veh' ? 'vehículo' : 'caminando'} · radio ${$('radius').value} m ────`);
   active = true; ringing = false; inside = 0; fixes = []; lastGood = null; route = null; lastRouteTry = 0; speedEMA = 0;
   marker?.dragging.disable();
   setCollapsed(true);
@@ -364,6 +366,9 @@ function setCollapsed(v, instant) {
   el.addEventListener('pointercancel', () => y0 = null);
 });
 setCollapsed(LS.get('collapsed', false), true);
+function syncMode() { document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); }
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { mode = b.dataset.m; LS.set('mode', mode); syncMode(); });
+syncMode();
 $('route').checked = LS.get('route', true); $('route').onchange = () => LS.set('route', $('route').checked);
 $('mix').checked = LS.get('mix', false); $('mix').onchange = () => LS.set('mix', $('mix').checked);
 $('diagbtn').addEventListener('click', () => { if (!sheet.classList.contains('collapsed')) more.style.maxHeight = 'none'; });
