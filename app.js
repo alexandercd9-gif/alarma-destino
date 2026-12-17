@@ -1,12 +1,15 @@
 'use strict';
-const VERSION = 39, BUILT = '17/12 15:18';
+const VERSION = 40, BUILT = '17/12 15:25';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
 // ---------- altura real de la pantalla (iPhone instalado: el área visible puede quedar corta) ----------
 function fixViewport() {
+  // iPhone instalado: iOS deja el área visible más corta que la pantalla y no dibuja en esa franja;
+  // en ese caso se pega la barra al borde visible (la franja libre queda para la rayita de inicio)
   const gap = (navigator.standalone && innerHeight > innerWidth && screen.height > innerHeight) ? Math.round(screen.height - innerHeight) : 0;
   document.documentElement.style.setProperty('--dy', gap + 'px');
+  document.documentElement.style.setProperty('--tbb', gap > 20 ? '4px' : '20px');
   return gap;
 }
 fixViewport(); addEventListener('resize', fixViewport); addEventListener('orientationchange', () => setTimeout(fixViewport, 300));

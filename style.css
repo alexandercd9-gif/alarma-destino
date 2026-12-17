@@ -152,7 +152,3 @@ body:not(.v-new) #searchbar{display:none}
 @keyframes rp{from{transform:scale(.5);opacity:1}to{transform:scale(1.9);opacity:0}}
 @keyframes sh{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 
-/* iPhone instalado: el área visible puede quedar más corta que la pantalla (--dy la mide en JS) */
-#map,.page,#menu,#blackout,#alarm{bottom:calc(0px - var(--dy))}
-#tabbar,#locate,#hint,#npanel{transform:translateY(var(--dy))}
-#toast{transform:translate(-50%,var(--dy))}
