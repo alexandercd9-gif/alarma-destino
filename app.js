@@ -22,9 +22,10 @@ const audio = new Audio(); audio.loop = true; audio.setAttribute('playsinline', 
 let map, dest = LS.get('dest', null), marker, circle, me, watchId = null, active = false, ringing = false,
   wakeLock = null, vibTimer = null, lastFix = 0, simTimer = null;
 
+function renderLog() { $('log').textContent = LS.get('log', []).slice(-120).reverse().join('\n'); $('log').scrollTop = 0; }
 function log(m) {
   const l = LS.get('log', []); l.push(new Date().toLocaleTimeString() + ' ' + m); while (l.length > 300) l.shift();
-  LS.set('log', l); $('log').textContent = l.slice(-60).join('\n'); $('log').scrollTop = 1e9;
+  LS.set('log', l); renderLog();
 }
 
 // ---------- mapa ----------
@@ -268,5 +269,5 @@ if ('serviceWorker' in navigator) {
     reloaded = true; location.reload();
   });
 }
-renderFavs(); drawDest(); startWatch(); $('log').textContent = LS.get('log', []).slice(-60).join('\n');
+renderFavs(); drawDest(); startWatch(); renderLog();
 window.__test = { onFix, get ringing() { return ringing } };
