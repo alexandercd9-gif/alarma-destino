@@ -15,8 +15,18 @@ jobs:
       - run: npm ci
       - run: npm run prep
       - run: npx cap sync ios
-      - name: Quitar carpeta de ejemplo del plugin (enlaces rotos)
-        run: rm -rf node_modules/@capacitor-community/background-geolocation/example
+      - name: Arreglar el paquete iOS del plugin de GPS (apunta a una carpeta que no existe)
+        run: |
+          python3 - <<'PY'
+          p = 'node_modules/@capacitor-community/background-geolocation/Package.swift'
+          s = open(p).read()
+          s = s.replace('.package(name: "capacitor-ios", path: "example/ios/App/CapApp-SPM/symlinks/capacitor-ios")',
+                        '.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", exact: "9.2.0")')
+          s = s.replace('.product(name: "Capacitor", package: "capacitor-ios")',
+                        '.product(name: "Capacitor", package: "capacitor-swift-pm")')
+          open(p, 'w').write(s)
+          print(s)
+          PY
       - name: Compilar sin firmar
         run: |
           set -o pipefail
