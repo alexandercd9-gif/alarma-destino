@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 27, BUILT = '16/12 20:50';
+const VERSION = 28, BUILT = '16/12 20:55';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -181,7 +181,7 @@ $('go').onclick = async () => {
   $('go').hidden = true; $('stop').hidden = false;
   $('status').textContent = 'Alarma activa · ya puedes bloquear el celular';
   if ($('keep').checked) {
-    try { navigator.audioSession && (navigator.audioSession.type = 'playback'); } catch {}
+    try { if (navigator.audioSession) { navigator.audioSession.type = $('mix').checked ? 'ambient' : 'playback'; log('modo de audio: ' + navigator.audioSession.type); } } catch {}
     audio.src = silent;
     try { await Promise.race([audio.play(), new Promise((_, rj) => setTimeout(() => rj(new Error('sin respuesta en 2 s')), 2000))]); log('audio silencioso activo') } catch (e) { log('audio silencioso: ' + e.message) }
     if ('mediaSession' in navigator) {
@@ -301,6 +301,7 @@ function setCollapsed(v, instant) {
   el.addEventListener('pointercancel', () => y0 = null);
 });
 setCollapsed(LS.get('collapsed', false), true);
+$('mix').checked = LS.get('mix', false); $('mix').onchange = () => LS.set('mix', $('mix').checked);
 $('diagbtn').addEventListener('click', () => { if (!sheet.classList.contains('collapsed')) more.style.maxHeight = 'none'; });
 
 let pendingReload = false;
