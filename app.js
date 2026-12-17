@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 30, BUILT = '17/12 07:12';
+const VERSION = 31, BUILT = '17/12 07:27';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -184,6 +184,7 @@ document.addEventListener('visibilitychange', () => {
 
 $('go').onclick = async () => {
   if (!dest) return;
+  unlockWebAudio();
   // desbloquear el reproductor de respaldo durante el toque del usuario (iOS lo exige)
   try { alarmAudio.muted = true; alarmAudio.play().then(() => { alarmAudio.pause(); alarmAudio.currentTime = 0; alarmAudio.muted = false; }).catch(() => { alarmAudio.muted = false; }); } catch {}
   log(`──── nueva alarma · v${VERSION} · ${$('mix').checked ? 'mezcla con música' : 'audio normal'} · radio ${$('radius').value} m ────`);
@@ -237,27 +238,37 @@ function ring(source = 'gps') {
   try { new Notification('¡Estás llegando!', { body: 'Destino a menos de ' + fmt(+$('radius').value), tag: 'alarma-destino', renotify: true, requireInteraction: true, vibrate: [500, 200, 500] }) } catch {}
 }
 let ringTimer, beepWatch;
+let actx = null, webOsc = null;
+function unlockWebAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch {} }
+function startWebBeep() {
+  if (!actx || webOsc) return;
+  try {
+    actx.resume && actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = 880; g.gain.value = 0; o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime + 0.05;
+    for (let i = 0; i < 600; i++) { g.gain.setValueAtTime(0.9, t + i); g.gain.setValueAtTime(0, t + i + 0.5); }
+    o.start(t); webOsc = o; log('pitido web iniciado (estado ' + actx.state + ')');
+  } catch (e) { log('pitido web falló: ' + e.message); }
+}
+function stopWebBeep() { try { webOsc && webOsc.stop(); } catch {} webOsc = null; }
 function playBeep() {
   try { navigator.audioSession && (navigator.audioSession.type = 'playback'); } catch {}
-  audio.loop = true; audio.muted = false;
+  startWebBeep();                                   // vía 1: oscilador Web Audio (no carga nada)
+  audio.loop = true; audio.muted = false;           // vía 2: el mismo reproductor, cambiando a la pista del pitido
   if (!audio.src.endsWith(beep.split('/').pop())) audio.src = beep;
-  let ok = false;
-  audio.play().then(() => { ok = true; log('sonando'); }, e => log('no pude sonar: ' + e.name + ' ' + e.message));
-  clearTimeout(beepWatch);
-  beepWatch = setTimeout(() => {
-    if (ok || !ringing) return;
-    log('el audio no arrancó en 3 s · probando reproductor 2');
-    alarmAudio.play().then(() => log('sonando (reproductor 2)'), e => log('reproductor 2 falló: ' + e.name));
-  }, 3000);
+  audio.play().then(() => log('sonando'), e => log('no pude sonar: ' + e.name + ' ' + e.message));
+  alarmAudio.play().then(() => log('sonando (reproductor 2)'), e => log('reproductor 2 falló: ' + e.name)); // vía 3
+  try { navigator.mediaSession.playbackState = 'playing'; } catch {}
 }
-function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); clearTimeout(beepWatch); alarmAudio.pause(); navigator.vibrate?.(0); }
+function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); clearTimeout(beepWatch); alarmAudio.pause(); stopWebBeep(); navigator.vibrate?.(0); }
 $('delay').onclick = () => {
   if (!dest) return $('status').textContent = 'Primero elige un destino.';
   if (!active) $('go').click();
   log('prueba: la alarma sonará en 15 s (bloquea el celular)');
   setTimeout(() => { if (active && !ringing) { log('prueba: disparando alarma'); ring('test'); } }, 15000);
 };
-$('test').onclick = () => { playBeep(); setTimeout(() => { if (ringing) return; if (active) { audio.src = silent; audio.play().catch(() => {}); } else audio.pause(); }, 2500); };
+$('test').onclick = () => { unlockWebAudio(); playBeep(); setTimeout(() => { if (ringing) return; stopWebBeep(); alarmAudio.pause(); if (active) { audio.src = silent; audio.play().catch(() => {}); } else audio.pause(); }, 2500); };
 $('off').onclick = stopAll;
 
 // ---------- extras ----------
