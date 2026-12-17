@@ -180,7 +180,7 @@ function playBeep() {
   audio.play().then(() => log('sonando'), e => log('no pude sonar: ' + e.name + ' ' + e.message));
 }
 function stopRing() { clearInterval(vibTimer); clearInterval(ringTimer); navigator.vibrate?.(0); }
-$('test').onclick = () => { playBeep(); setTimeout(() => { if (!ringing) { audio.pause(); } }, 2500); };
+$('test').onclick = () => { playBeep(); setTimeout(() => { if (ringing) return; if (active) { audio.src = silent; audio.play().catch(() => {}); } else audio.pause(); }, 2500); };
 $('off').onclick = stopAll;
 
 // ---------- extras ----------
