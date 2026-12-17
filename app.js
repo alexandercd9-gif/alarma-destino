@@ -90,9 +90,31 @@ function updateDist() {
 
 // ---------- GPS ----------
 let firstFix = true;
-let inside = 0;
+let inside = 0, fixes = [], lastGood = null, lastPoll = 0, lastEstLog = 0;
+function recordFix(d) {
+  const now = Date.now(); fixes.push({ t: now, d }); fixes = fixes.filter(f => now - f.t < 60000);
+  const f0 = fixes[0], dt = (now - f0.t) / 1000;
+  let v = lastGood ? lastGood.v : 0;
+  if (dt >= 8) v = Math.max(0, (f0.d - d) / dt);
+  lastGood = { t: now, d, v };
+}
+// Sin GPS (iPhone bloqueado): estima la llegada con la velocidad de acercamiento y reintenta pedir el GPS
+setInterval(() => {
+  if (!active || ringing || !lastGood || !dest) return;
+  const now = Date.now();
+  if ((now - lastFix) / 1000 > 10 && now - lastPoll > 6000) {
+    lastPoll = now;
+    navigator.geolocation.getCurrentPosition(p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'poll', p.timestamp), () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
+  }
+  const el = (now - lastGood.t) / 1000;
+  if (el > 15 && lastGood.v > 0.5) {
+    const est = lastGood.d - 0.7 * lastGood.v * el;
+    if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m (v ${lastGood.v.toFixed(1)} m/s)`); }
+    if (est <= +$('radius').value) { log('¡ALARMA estimada! (sin GPS)'); ring(); }
+  }
+}, 2000);
 function onFix(lat, lng, acc, src, ts) {
-  if (src === 'gps' && simTimer) return;
+  if ((src === 'gps' || src === 'poll') && simTimer) return;
   me = { lat, lng }; lastFix = Date.now();
   meMarker ? meMarker.setLatLng(me) : (meMarker = L.marker(me, { icon: meIcon, interactive: false }).addTo(map));
   updateDist();
@@ -100,6 +122,7 @@ function onFix(lat, lng, acc, src, ts) {
   if (!dest) return;
   const d = hav(me, dest);
   const age = ts ? Math.round((Date.now() - ts) / 1000) : 0;
+  if (age <= 20 && (acc || 0) <= 150) recordFix(d);
   if (active) log(`${src} ${d.toFixed(0)}m ±${Math.round(acc || 0)}m edad ${age}s`);
   if (!active || ringing) return;
   if (d <= +$('radius').value) {
@@ -127,7 +150,7 @@ document.addEventListener('visibilitychange', () => {
 
 $('go').onclick = async () => {
   if (!dest) return;
-  active = true; ringing = false; inside = 0;
+  active = true; ringing = false; inside = 0; fixes = []; lastGood = null;
   marker?.dragging.disable();
   setCollapsed(true);
   $('go').hidden = true; $('stop').hidden = false;
