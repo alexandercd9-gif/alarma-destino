@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 46, BUILT = '17/12 16:34';
+const VERSION = 47, BUILT = '17/12 16:35';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -405,7 +405,6 @@ let toastT;
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
 function showView(v) {
   view = v;
-  document.body.classList.remove('hide-tabs');
   document.body.className = 'v-' + v + (active ? ' act' : '');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'home') renderHome();
@@ -488,16 +487,6 @@ function renderHome() {
 let menuId = null;
 function openMenu(a) { menuId = a.id; $('mtitle').textContent = a.name; $('menu').hidden = false; }
 function initUI() {
-  // barra inferior: se esconde al bajar por una lista (en el mapa siempre se ve)
-  document.querySelectorAll('.page').forEach(pg => {
-    let last = 0;
-    pg.addEventListener('scroll', () => {
-      const y = pg.scrollTop;
-      if (y > last + 6 && y > 40) document.body.classList.add('hide-tabs');
-      else if (y < last - 6 || y <= 40) document.body.classList.remove('hide-tabs');
-      last = y;
-    }, { passive: true });
-  });
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showView(b.dataset.v));
   $('plus').onclick = openNew;
   $('ncancel').onclick = () => { clearDest(); showView('home'); };
