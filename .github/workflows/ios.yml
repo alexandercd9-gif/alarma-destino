@@ -15,8 +15,11 @@ jobs:
       - run: npm ci
       - run: npm run prep
       - run: npx cap sync ios
+      - name: Quitar carpeta de ejemplo del plugin (enlaces rotos)
+        run: rm -rf node_modules/@capacitor-community/background-geolocation/example
       - name: Compilar sin firmar
         run: |
+          set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
