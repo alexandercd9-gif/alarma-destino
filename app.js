@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 40, BUILT = '17/12 15:25';
+const VERSION = 41, BUILT = '17/12 15:28';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -390,6 +390,7 @@ let toastT;
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
 function showView(v) {
   view = v;
+  document.body.classList.remove('hide-tabs');
   document.body.className = 'v-' + v + (active ? ' act' : '');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'home') renderHome();
@@ -472,6 +473,19 @@ function renderHome() {
 let menuId = null;
 function openMenu(a) { menuId = a.id; $('mtitle').textContent = a.name; $('menu').hidden = false; }
 function initUI() {
+  // barra inferior: se esconde al bajar por la lista o al mover el mapa
+  document.querySelectorAll('.page').forEach(pg => {
+    let last = 0;
+    pg.addEventListener('scroll', () => {
+      const y = pg.scrollTop;
+      if (y > last + 6 && y > 40) document.body.classList.add('hide-tabs');
+      else if (y < last - 6 || y <= 40) document.body.classList.remove('hide-tabs');
+      last = y;
+    }, { passive: true });
+  });
+  let tbT;
+  map.on('dragstart zoomstart', () => { if (view === 'map') { clearTimeout(tbT); document.body.classList.add('hide-tabs'); } });
+  map.on('dragend zoomend', () => { if (view === 'map') { clearTimeout(tbT); tbT = setTimeout(() => document.body.classList.remove('hide-tabs'), 1500); } });
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showView(b.dataset.v));
   $('plus').onclick = openNew;
   $('ncancel').onclick = () => { clearDest(); showView('home'); };

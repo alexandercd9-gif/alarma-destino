@@ -152,3 +152,7 @@ body:not(.v-new) #searchbar{display:none}
 @keyframes rp{from{transform:scale(.5);opacity:1}to{transform:scale(1.9);opacity:0}}
 @keyframes sh{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
 
+
+/* la barra se esconde al desplazarse o mover el mapa */
+#tabbar{transition:transform .25s ease,opacity .2s ease}
+body.hide-tabs #tabbar{transform:translateY(calc(100% + 30px));opacity:0;pointer-events:none}
