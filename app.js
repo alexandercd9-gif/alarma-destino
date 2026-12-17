@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 25, BUILT = '16/12 20:37';
+const VERSION = 26, BUILT = '16/12 20:44';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -126,7 +126,7 @@ setInterval(() => {
   }
   const el = (now - lastGood.t) / 1000;
   if (el > 15 && lastGood.v > 0.5) {
-    const est = lastGood.d - 0.7 * lastGood.v * el;
+    const est = lastGood.d - 1.2 * lastGood.v * el; // 1.2 = suponer algo más de velocidad: avisa antes, no después
     if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m (v ${lastGood.v.toFixed(1)} m/s) · audio ${audio.paused ? 'PAUSADO' : 'activo'}`); }
     if (est <= +$('radius').value) { log('¡ALARMA estimada! (sin GPS)'); ring(); }
   }
