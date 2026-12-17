@@ -100,8 +100,12 @@ function recordFix(d) {
 }
 // Sin GPS (iPhone bloqueado): estima la llegada con la velocidad de acercamiento y reintenta pedir el GPS
 setInterval(() => {
-  if (!active || ringing || !lastGood || !dest) return;
   const now = Date.now();
+  if (active && !ringing && now - lastEstLog > 30000 && (!lastGood || (now - lastGood.t) / 1000 > 15 || lastGood.v <= 0.5)) {
+    lastEstLog = now;
+    log(!lastGood ? 'sin lecturas GPS válidas aún' : `sin GPS ${Math.round((now - lastGood.t) / 1000)} s · v ${lastGood.v.toFixed(1)} m/s${lastGood.v <= 0.5 ? ' (sin velocidad: no puedo estimar)' : ''} · audio ${audio.paused ? 'PAUSADO' : 'activo'}`);
+  }
+  if (!active || ringing || !lastGood || !dest) return;
   if ((now - lastFix) / 1000 > 10 && now - lastPoll > 6000) {
     lastPoll = now;
     navigator.geolocation.getCurrentPosition(p => onFix(p.coords.latitude, p.coords.longitude, p.coords.accuracy, 'poll', p.timestamp), () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
@@ -109,7 +113,7 @@ setInterval(() => {
   const el = (now - lastGood.t) / 1000;
   if (el > 15 && lastGood.v > 0.5) {
     const est = lastGood.d - 0.7 * lastGood.v * el;
-    if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m (v ${lastGood.v.toFixed(1)} m/s)`); }
+    if (now - lastEstLog > 30000) { lastEstLog = now; log(`sin GPS ${Math.round(el)} s · estimado ${Math.max(0, Math.round(est))} m (v ${lastGood.v.toFixed(1)} m/s) · audio ${audio.paused ? 'PAUSADO' : 'activo'}`); }
     if (est <= +$('radius').value) { log('¡ALARMA estimada! (sin GPS)'); ring(); }
   }
 }, 2000);
@@ -144,7 +148,7 @@ $('locate').onclick = () => { if (me) map.setView(me, Math.max(map.getZoom(), 16
 // ---------- activar / detener ----------
 async function getWake() { try { wakeLock = await navigator.wakeLock?.request('screen') } catch {} }
 document.addEventListener('visibilitychange', () => {
-  log(document.hidden ? 'pantalla oculta/apagada' : 'pantalla visible');
+  log((document.hidden ? 'pantalla oculta/apagada' : 'pantalla visible') + ' · audio ' + (audio.paused ? 'PAUSADO' : 'activo') + (lastGood ? ` · v ${lastGood.v.toFixed(1)} m/s` : ' · sin velocidad'));
   if (!document.hidden && active) getWake();
 });
 
