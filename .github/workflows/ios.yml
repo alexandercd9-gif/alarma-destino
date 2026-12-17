@@ -1,0 +1,37 @@
+name: Compilar IPA (iPhone)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run prep
+      - run: npx cap sync ios
+      - name: Compilar sin firmar
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -40
+      - name: Empaquetar IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr alarma-destino.ipa Payload
+          ls -la alarma-destino.ipa
+      - name: Publicar descarga
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-latest
+          name: IPA más reciente (iPhone)
+          body: "Descarga **alarma-destino.ipa** e instálala con AltStore o Sideloadly usando tu Apple ID (se renueva cada 7 días)."
+          files: alarma-destino.ipa
+          make_latest: false
