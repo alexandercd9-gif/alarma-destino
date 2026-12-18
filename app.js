@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 49, BUILT = '18/12 08:32';
+const VERSION = 50, BUILT = '18/12 08:46';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
 
@@ -24,6 +24,15 @@ function showVpInfo() {
 // si iOS dejó la ventana corta, volver al origen y medir otra vez (al volver a la app, al cambiar de pestaña y tras soltar el mapa)
 // iOS a veces abre la app con la ventana 59 px corta; recargar una vez suele darle la altura completa
 try { if (navigator.standalone && !window.Capacitor?.isNativePlatform?.() && fixViewport() > 20) { const n = +sessionStorage.getItem('vpretry') || 0; if (n < 2) { sessionStorage.setItem('vpretry', n + 1); setTimeout(() => location.reload(), 250); } } else sessionStorage.removeItem('vpretry'); } catch {}
+// diagnóstico de la ventana corta: qué miden las distintas alturas justo tras abrir y unos segundos después
+function vpProbe(tag) {
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none';
+  const q = document.createElement('div'); q.style.cssText = 'position:fixed;left:0;top:0;bottom:0;width:1px;visibility:hidden;pointer-events:none';
+  document.body.append(p, q); const lv = p.offsetHeight, fx = q.offsetHeight; p.remove(); q.remove();
+  const vv = window.visualViewport;
+  log(`altura ${tag}: inner ${innerHeight} · visual ${vv ? Math.round(vv.height) : '?'} (arriba ${vv ? Math.round(vv.offsetTop) : '?'}) · fixed ${fx} · lvh ${lv} · documento ${document.documentElement.clientHeight} · scroll ${Math.round(scrollY)} · pantalla ${screen.height}`);
+}
+[300, 1500, 4000].forEach(ms => setTimeout(() => vpProbe(ms + 'ms'), ms));
 window.reflow = () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; window.scrollTo(0, 0); fixViewport(); showVpInfo(); };
 ['pageshow', 'focus', 'visibilitychange', 'touchend'].forEach(ev => addEventListener(ev, () => { setTimeout(reflow, 60); setTimeout(reflow, 500); }, { passive: true }));
 fixViewport(); addEventListener('resize', () => { fixViewport(); showVpInfo(); }); addEventListener('orientationchange', () => setTimeout(fixViewport, 300));
