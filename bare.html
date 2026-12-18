@@ -23,7 +23,7 @@ button.on{background:#ff7a1a;color:#fff;border-color:#ff7a1a}
 <div class="w">
  <div class="c"><div id="h">…</div><div id="d" style="font-size:13px;color:#666;margin-top:6px"></div></div>
  <div class="c"><b>Qué activar al abrir</b> (ciérrala y ábrela de nuevo tras cambiar)<br>
-  <button id="bm">Mapa fijo</button><button id="bg">GPS</button><button id="ba">Audio silencioso</button></div>
+  <button id="bm">Mapa fijo</button><button id="bg">GPS</button><button id="ba">Audio silencioso</button><button id="bs">Service worker</button><button id="bt">Reacomodo scroll</button><button id="bu">Audios al abrir</button><button id="bx">Capa fija</button><button id="bn">Sin selección</button></div>
  <div class="c">Ábrela y ciérrala 10 veces. Cada vez anota si sale la franja blanca abajo y la altura de arriba.</div>
 </div>
 <div id="bar">barra de prueba</div>
@@ -36,12 +36,17 @@ function show() {
   document.getElementById('h').textContent = 'ventana ' + innerHeight + ' de ' + screen.height + (innerHeight < screen.height ? '  ← CORTA' : '  ✓');
   document.getElementById('d').textContent = `visual ${Math.round(visualViewport.height)} · lvh ${lv} · documento ${document.documentElement.clientHeight} · standalone ${navigator.standalone} · opciones: ${Object.keys(S).filter(k => S[k]).join(', ') || 'ninguna'}`;
 }
-[['bm', 'm'], ['bg', 'g'], ['ba', 'a']].forEach(([id, k]) => { const b = document.getElementById(id); b.classList.toggle('on', !!S[k]); b.onclick = () => { S[k] = !S[k]; localStorage.setItem('bare', JSON.stringify(S)); b.classList.toggle('on', !!S[k]); show(); }; });
+[['bm', 'm'], ['bg', 'g'], ['ba', 'a'], ['bs', 's'], ['bt', 't'], ['bu', 'u'], ['bx', 'x'], ['bn', 'n']].forEach(([id, k]) => { const b = document.getElementById(id); b.classList.toggle('on', !!S[k]); b.onclick = () => { S[k] = !S[k]; localStorage.setItem('bare', JSON.stringify(S)); b.classList.toggle('on', !!S[k]); show(); }; });
 if (S.m) { const m = document.getElementById('map'); m.hidden = false; const map = L.map(m).setView([-12.09, -77.03], 14); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map); }
 if (S.g) navigator.geolocation.watchPosition(() => {}, () => {}, { enableHighAccuracy: true });
 if (S.a) { const R = 8000, n = R * 2, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, R, true); v.setUint32(28, R * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, i % 2 ? 1 : -1, true);
   const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true; a.play().catch(() => {}); }
+if (S.s && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+if (S.t) { [0, 150, 400, 900].forEach(ms => setTimeout(() => window.scrollTo(0, 0), ms)); ['pageshow', 'focus', 'visibilitychange', 'touchend'].forEach(ev => addEventListener(ev, () => { setTimeout(() => scrollTo(0, 0), 60); }, { passive: true })); }
+if (S.u) { window._a1 = new Audio(); window._a1.loop = true; window._a1.setAttribute('playsinline', ''); window._a2 = new Audio(); window._a2.loop = true; window._a2.setAttribute('playsinline', ''); }
+if (S.x) { const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:1;overflow:auto;overscroll-behavior:contain;pointer-events:none;padding-bottom:140px'; document.body.append(f); }
+if (S.n) { const st = document.createElement('style'); st.textContent = 'html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'; document.head.append(st); }
 show(); setTimeout(show, 500); setTimeout(show, 2000); addEventListener('resize', show);
 </script></body></html>
