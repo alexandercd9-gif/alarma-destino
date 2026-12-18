@@ -160,5 +160,3 @@ body.hide-tabs #tabbar{transform:translateY(calc(100% + 30px));opacity:0;pointer
 
 /* franja que iOS deja sin usar: se vuelve la base blanca de la barra */
 html.gap,html.gap body{background:#fff}
-/* ventana corta de iOS: la altura "grande" (lvh) sí mide la pantalla entera; probar a dibujar ahí */
-html.gap #map,html.gap .page,html.gap #newui{bottom:auto;height:100vh;height:100lvh}
