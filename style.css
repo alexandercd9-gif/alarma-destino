@@ -10,7 +10,7 @@ input{-webkit-user-select:text;user-select:text}
 
 /* ---------- mapa ---------- */
 #map{position:fixed;inset:0;z-index:0;background:#eef0f2}
-.leaflet-control-attribution{background:rgba(255,255,255,.7)!important;color:#7d8497!important;font-size:9px;margin-bottom:calc(var(--tbb) + 78px)!important}
+.leaflet-control-attribution{background:rgba(255,255,255,.7)!important;color:#7d8497!important;font-size:9px;margin-bottom:calc(var(--tbb) + 92px)!important}
 body.v-new .leaflet-control-attribution{display:none}
 .leaflet-container,.leaflet-container *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 .leaflet-container svg,.leaflet-container img{-webkit-user-drag:none;outline:none}
@@ -20,7 +20,7 @@ body.v-new .leaflet-control-attribution{display:none}
 .me{width:16px;height:16px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 8px rgba(59,130,246,.22)}
 
 /* ---------- páginas ---------- */
-.page{position:fixed;inset:0;z-index:600;background:var(--bg);overflow:auto;padding:calc(var(--safe-t) + 26px) 18px calc(var(--tbb) + 120px);display:none;overscroll-behavior:contain}
+.page{position:fixed;inset:0;z-index:600;background:var(--bg);overflow:auto;padding:calc(var(--safe-t) + 26px) 18px calc(var(--tbb) + 134px);display:none;overscroll-behavior:contain}
 body.v-home #home,body.v-settings #settings{display:block}
 h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:0 0 16px}
 h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:26px 4px 8px;font-weight:700}
@@ -79,6 +79,9 @@ pre{max-height:300px;overflow:auto;background:#f4f1ea;padding:8px;border-radius:
 /* ---------- barra inferior ---------- */
 #tabbar{position:fixed;left:14px;right:14px;bottom:var(--tbb);z-index:800;display:flex;gap:10px;align-items:center}
 body.v-new #tabbar{display:none}
+/* base blanca que llega al borde de abajo: si iOS deja una franja libre, se funde con ella */
+#tabbar::before{content:'';position:absolute;z-index:-1;left:-14px;right:-14px;bottom:calc(-1 * var(--tbb));height:calc(var(--tbb) + 70px + 22px);background:#fff;border-radius:26px 26px 0 0;box-shadow:0 -6px 24px rgba(60,40,10,.10)}
+#tabs{background:#f6f1ea!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 #tabs{flex:1;display:flex;padding:6px;border-radius:34px;background:rgba(255,255,255,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 30px rgba(60,40,10,.18);border:1px solid var(--line)}
 #tabs button{flex:1;height:58px;border-radius:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#6a7082;font-size:12px;font-weight:700}
 #tabs button svg{width:24px;height:24px}
@@ -88,7 +91,7 @@ body.v-new #tabbar{display:none}
 #plus:active{transform:scale(.95)}
 
 /* ---------- vista mapa ---------- */
-.locbtn{position:fixed;right:16px;bottom:calc(var(--tbb) + 90px);z-index:700;width:54px;height:54px;border-radius:50%;background:#fff;box-shadow:0 6px 22px rgba(60,40,10,.2);display:none;place-items:center;border:1px solid var(--line)}
+.locbtn{position:fixed;right:16px;bottom:calc(var(--tbb) + 104px);z-index:700;width:54px;height:54px;border-radius:50%;background:#fff;box-shadow:0 6px 22px rgba(60,40,10,.2);display:none;place-items:center;border:1px solid var(--line)}
 .locbtn svg{width:24px;height:24px}
 body.v-map #locate,body.v-new #locate{display:grid}
 body.v-new #locate{bottom:var(--locb,300px)}
@@ -128,7 +131,7 @@ body:not(.v-new) #searchbar{display:none}
 #npanel .modes{margin-top:0}
 
 /* ---------- avisos y menú ---------- */
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tbb) + 90px);z-index:900;max-width:88%;padding:12px 18px;border-radius:18px;background:#1f2430;color:#fff;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);text-align:center}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tbb) + 104px);z-index:900;max-width:88%;padding:12px 18px;border-radius:18px;background:#1f2430;color:#fff;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);text-align:center}
 #toast[hidden]{display:none}
 #menu{position:fixed;inset:0;z-index:950;background:rgba(20,15,5,.4);display:flex;align-items:flex-end}
 #menu[hidden]{display:none}
