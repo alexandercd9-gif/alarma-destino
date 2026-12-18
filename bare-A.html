@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Prueba A</title>
+<meta name="theme-color" content="#faf7f2">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+html,body{margin:0;background:#faf7f2;font-family:-apple-system,sans-serif;overscroll-behavior-y:none}
+.w{min-height:100dvh;padding:calc(env(safe-area-inset-top) + 20px) 18px 140px}
+#map{position:fixed;inset:0;z-index:0}
+.c{position:relative;z-index:5;background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 4px 16px rgba(0,0,0,.1)}
+button{font-size:17px;padding:12px 14px;margin:4px 4px 0 0;border-radius:12px;border:1px solid #ccc;background:#fff}
+button.on{background:#ff7a1a;color:#fff;border-color:#ff7a1a}
+#bar{position:fixed;left:14px;right:14px;bottom:20px;z-index:9;height:60px;border-radius:30px;background:#ff7a1a;color:#fff;display:grid;place-items:center;font-weight:800}
+#h{font-size:22px;font-weight:800}
+</style></head><body>
+<div id="map" hidden></div>
+<div class="w">
+ <div class="c"><div id="h">…</div><div id="d" style="font-size:13px;color:#666;margin-top:6px"></div></div>
+ <div class="c"><b>Qué activar al abrir</b> (ciérrala y ábrela de nuevo tras cambiar)<br>
+  <button id="bm">Mapa fijo</button><button id="bg">GPS</button><button id="ba">Audio silencioso</button></div>
+ <div class="c">Ábrela y ciérrala 10 veces. Cada vez anota si sale la franja blanca abajo y la altura de arriba.</div>
+</div>
+<div id="bar">barra de prueba</div>
+<script src="vendor/leaflet.js"></script>
+<script>
+const S = JSON.parse(localStorage.getItem('bare-A') || '{}');
+function show() {
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;height:100lvh;width:1px;visibility:hidden'; document.body.append(p);
+  const lv = p.offsetHeight; p.remove();
+  document.getElementById('h').textContent = 'ventana ' + innerHeight + ' de ' + screen.height + (innerHeight < screen.height ? '  ← CORTA' : '  ✓');
+  document.getElementById('d').textContent = `visual ${Math.round(visualViewport.height)} · lvh ${lv} · documento ${document.documentElement.clientHeight} · standalone ${navigator.standalone} · opciones: ${Object.keys(S).filter(k => S[k]).join(', ') || 'ninguna'}`;
+}
+[['bm', 'm'], ['bg', 'g'], ['ba', 'a']].forEach(([id, k]) => { const b = document.getElementById(id); b.classList.toggle('on', !!S[k]); b.onclick = () => { S[k] = !S[k]; localStorage.setItem('bare-A', JSON.stringify(S)); b.classList.toggle('on', !!S[k]); show(); }; });
+if (S.m) { const m = document.getElementById('map'); m.hidden = false; const map = L.map(m).setView([-12.09, -77.03], 14); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map); }
+if (S.g) navigator.geolocation.watchPosition(() => {}, () => {}, { enableHighAccuracy: true });
+if (S.a) { const R = 8000, n = R * 2, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, R, true); v.setUint32(28, R * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, i % 2 ? 1 : -1, true);
+  const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true; a.play().catch(() => {}); }
+show(); setTimeout(show, 500); setTimeout(show, 2000); addEventListener('resize', show);
+</script></body></html>
